@@ -1,15 +1,17 @@
 {
   "name": "@call-calendar/web",
-  "private": true,
   "version": "0.0.0",
+  "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
     "build": "tsc -b && vite build",
+    "dev": "vite",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
     "lint": "oxlint",
-    "typecheck": "tsc -b --noEmit",
+    "preview": "vite preview",
     "test": "vitest run",
-    "preview": "vite preview"
+    "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
     "@call-calendar/api-client": "workspace:*",
@@ -17,12 +19,13 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
-    "@testing-library/react": "^16.3.0",
     "jsdom": "^26.1.0",
+    "oxfmt": "^0.24.0",
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",

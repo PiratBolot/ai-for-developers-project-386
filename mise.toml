@@ -1,19 +1,85 @@
+[settings]
+experimental = true
+
 [tools]
 java = "25"
 node = "26"
 pnpm = "10.24.0"
+hk = "1.48.0"
+"aqua:hadolint/hadolint" = "2.13.1"
+"aqua:crate-ci/typos" = "1.29.5"
+jactionlint = "2.7.0"
+"aqua:daveshanley/vacuum" = "0.16.8"
+
+[env]
+HK_MISE = "1"
+
+[hooks]
+# Требует `mise activate` в shell (bash/zsh/fish)
+enter = "mise install"
+# После mise install — зависимости монорепо (не требует activate)
+postinstall = "pnpm install"
 
 [tasks.check]
-description = "Линт, типы, тесты (как в CI)"
-depends = ["api:lint", "backend:verify", "frontend:check"]
+description = "Полный прогон (как в CI)"
+depends = [
+  "pre-commit",
+  "workflows:lint",
+  "docker:lint",
+  "docs:typos",
+  "api:vacuum",
+  "api:drift",
+  "backend:verify",
+  "frontend:test",
+]
+
+[tasks.pre-commit]
+description = "Быстрые проверки для git pre-commit"
+depends = [
+  "api:lint",
+  "syncpack:lint",
+  "backend:ktlint",
+  "frontend:lint",
+  "frontend:format:check",
+  "frontend:typecheck",
+]
+
+[tasks.commitlint]
+description = "Conventional Commits (hk commit-msg передаёт путь к файлу в $1)"
+run = "pnpm exec commitlint --edit \"$1\""
+run_windows = "pnpm exec commitlint --edit %1"
 
 [tasks."api:lint"]
 description = "TypeSpec compile (контракт + SDK)"
 run = "pnpm api:lint"
 
+[tasks."api:vacuum"]
+description = "Линт OpenAPI (vacuum)"
+run = "pnpm api:vacuum"
+
+[tasks."api:drift"]
+description = "Сгенерированный SDK/OpenAPI совпадает с git"
+run = "pnpm api:drift"
+
 [tasks."api:generate"]
 description = "Перегенерация OpenAPI и @call-calendar/api-client"
 run = "pnpm api:generate"
+
+[tasks."syncpack:lint"]
+description = "Версии зависимостей в pnpm workspace"
+run = "pnpm syncpack:lint"
+
+[tasks."workflows:lint"]
+description = "GitHub Actions workflows"
+run = "pnpm workflows:lint"
+
+[tasks."docker:lint"]
+description = "Hadolint для backend/Dockerfile"
+run = "pnpm docker:lint"
+
+[tasks."docs:typos"]
+description = "Опечатки в markdown и тексте"
+run = "pnpm docs:typos"
 
 [tasks."backend:verify"]
 description = "Maven verify (ktlint, unit/integration tests)"
@@ -21,9 +87,31 @@ dir = "backend"
 run = "./mvnw verify"
 run_windows = "mvnw.cmd verify"
 
+[tasks."backend:ktlint"]
+description = "Kotlin style (без тестов)"
+dir = "backend"
+run = "./mvnw ktlint:check"
+run_windows = "mvnw.cmd ktlint:check"
+
 [tasks."frontend:check"]
-description = "Oxlint, typecheck, Vitest"
+description = "Oxlint, oxfmt, typecheck, Vitest + сборка api-client"
 run = "pnpm frontend:check"
+
+[tasks."frontend:lint"]
+description = "Oxlint для frontend"
+run = "pnpm frontend:lint"
+
+[tasks."frontend:format:check"]
+description = "oxfmt --check для frontend"
+run = "pnpm frontend:format:check"
+
+[tasks."frontend:typecheck"]
+description = "TypeScript check для frontend"
+run = "pnpm frontend:typecheck"
+
+[tasks."frontend:test"]
+description = "Vitest"
+run = "pnpm frontend:test"
 
 [tasks.dev]
 description = "Поднять только PostgreSQL (backend и frontend — отдельно)"

@@ -25,8 +25,11 @@ cp .env.example .env   # при необходимости
 ## Проверки
 
 ```bash
-mise run check
+mise run check        # CI: pre-commit + jactionlint, hadolint, typos, vacuum, api:drift, mvn verify, vitest
+mise run pre-commit   # git hook: TypeSpec, syncpack, ktlint, oxlint, oxfmt, tsc
 ```
+
+**Git hooks:** один раз на машине (Git 2.54+): `hk install --global --mise` · конфиг: `hk.pkl`
 
 ## Локальный запуск
 
