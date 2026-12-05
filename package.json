@@ -1,0 +1,16 @@
+{
+  "name": "call-calendar-monorepo",
+  "private": true,
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@10.24.0",
+  "scripts": {
+    "api:generate": "pnpm --filter @call-calendar/api-spec compile",
+    "api:lint": "pnpm --filter @call-calendar/api-spec compile",
+    "frontend:lint": "pnpm --filter @call-calendar/web lint",
+    "frontend:typecheck": "pnpm --filter @call-calendar/web typecheck",
+    "frontend:test": "pnpm --filter @call-calendar/web test",
+    "frontend:check": "pnpm --filter @call-calendar/api-client build && pnpm run frontend:lint && pnpm run frontend:typecheck && pnpm run frontend:test"
+  }
+}

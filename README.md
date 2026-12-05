@@ -1,29 +1,44 @@
 # Календарь звонков
 
+[![hexlet-check](https://github.com/PiratBolot/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/PiratBolot/ai-for-developers-project-386/actions/workflows/hexlet-check.yml)
+[![ci](https://github.com/PiratBolot/ai-for-developers-project-386/actions/workflows/ci.yml/badge.svg)](https://github.com/PiratBolot/ai-for-developers-project-386/actions/workflows/ci.yml)
 
-[![hexlet-check](https://github.com/PiratBolot/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/PiratBolot/ai-for-developers-project-386/actions)
-
-Разработайте совместно с ИИ сервис для бронирования календаря
-
-Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
-Как это должно работать: https://files.hexlet.app/a/2ipc5m
+Сервис бронирования календаря (учебный проект [Хекслета](https://ru.hexlet.io/programs/ai-for-developers)). Спека: [как должно работать](https://files.hexlet.app/a/2ipc5m).
 
 ## Стек
 
-- Разное
+- **Контракт:** TypeSpec → OpenAPI → `@call-calendar/api-client`
+- **Backend:** Spring Boot 4.2, Kotlin, Maven, Spring Data JDBC, Liquibase, PostgreSQL
+- **Frontend:** Vite, React, TypeScript
+- **Инфра:** Docker Compose (PostgreSQL), GitHub Actions, [mise](https://mise.jdx.dev/)
 
 ## Установка
-
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
 
 ```bash
 git clone https://github.com/PiratBolot/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
+mise install
+pnpm install
+cp .env.example .env   # при необходимости
 ```
 
-## Использование
+## Проверки
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+```bash
+mise run check
+```
+
+## Локальный запуск
+
+```bash
+docker compose up postgres -d
+cd backend && ./mvnw spring-boot:run   # SPRING_PROFILES_ACTIVE=dev в .env
+pnpm --filter @call-calendar/web dev   # http://localhost:5173, proxy /api → backend
+```
+
+Временный health: `GET /api/calendar/public/v1/system/health` · Actuator: `/api/calendar/actuator/health`
+
+Подробнее для агентов: [AGENTS.md](./AGENTS.md).
 
 ---
 
@@ -36,4 +51,4 @@ cd ai-for-developers-project-386
 
 ## О Хекслете
 
-[Хекслет](https://ru.hexlet.io/) — школа программирования: авторские программы обучения с практикой, поддержкой наставников и реальными проектами, которые остаются в резюме. Этот репозиторий — один из таких проектов.
+[Хекслет](https://ru.hexlet.io/) — школа программирования с практикой и реальными проектами в портфолио.

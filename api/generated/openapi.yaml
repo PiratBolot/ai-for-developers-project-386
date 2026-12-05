@@ -1,0 +1,35 @@
+openapi: 3.0.0
+info:
+  title: Calendar service
+  description: Временный health; удалить после появления продуктовых операций.
+  version: 0.0.0
+tags: []
+paths:
+  /public/v1/system/health:
+    get:
+      operationId: System_health
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          description: Статус сервиса, например UP
+servers:
+  - url: http://localhost:8080/api/calendar
+    description: Backend direct
+    variables: {}
+  - url: https://localhost/api/calendar
+    description: Same-origin (dev proxy → backend)
+    variables: {}

@@ -1,0 +1,30 @@
+[tools]
+java = "25"
+node = "26"
+pnpm = "10.24.0"
+
+[tasks.check]
+description = "Линт, типы, тесты (как в CI)"
+depends = ["api:lint", "backend:verify", "frontend:check"]
+
+[tasks."api:lint"]
+description = "TypeSpec compile (контракт + SDK)"
+run = "pnpm api:lint"
+
+[tasks."api:generate"]
+description = "Перегенерация OpenAPI и @call-calendar/api-client"
+run = "pnpm api:generate"
+
+[tasks."backend:verify"]
+description = "Maven verify (ktlint, unit/integration tests)"
+dir = "backend"
+run = "./mvnw verify"
+run_windows = "mvnw.cmd verify"
+
+[tasks."frontend:check"]
+description = "Oxlint, typecheck, Vitest"
+run = "pnpm frontend:check"
+
+[tasks.dev]
+description = "Поднять только PostgreSQL (backend и frontend — отдельно)"
+run = "docker compose up postgres -d"
