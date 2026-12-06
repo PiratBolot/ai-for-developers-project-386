@@ -48,6 +48,8 @@
 - **Frontend:** Vite, React, TypeScript
 - **Инфра:** Docker (корневой `Dockerfile` — один контейнер с приложением; `docker compose` — локальный PostgreSQL), [Render](https://render.com/) (деплой), GitHub Actions, [mise](https://mise.jdx.dev/)
 
+**Генерация.** `api/main.tsp` — единственный источник контракта: TypeSpec компилирует `api/generated/openapi.yaml` и TypeScript-клиент `@call-calendar/api-client` (эмиттер `@typespec/http-client-js`). Официального эмиттера TypeSpec для Kotlin/Spring нет, поэтому серверные обработчики написаны вручную по контракту; дрейф сгенерированных артефактов и соответствие живого сервера контракту проверяют `api:drift` и `api:contract`.
+
 ## Установка
 
 ```bash

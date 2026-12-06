@@ -2,7 +2,7 @@
 
 ## Карта репозитория
 
-- `api/main.tsp` — источник контракта. TypeSpec генерирует `api/generated/openapi.yaml` и `packages/api-client` (`@call-calendar/api-client`); сгенерированное коммитится и руками не правится.
+- `api/main.tsp` — источник контракта. TypeSpec генерирует `api/generated/openapi.yaml` и `packages/api-client` (`@call-calendar/api-client`); сгенерированное коммитится и руками не правится. Эмиттера для Kotlin/Spring у TypeSpec нет — backend пишется по контракту вручную.
 - `backend/` — Spring Boot 4.2, Kotlin, Java 25, Maven; Spring Data JDBC, Liquibase, Testcontainers.
 - `frontend/` — Vite + React + TypeScript (`@call-calendar/web`); dev-прокси `/api`.
 - Корневой `Dockerfile` + `deploy/` — образ всего приложения для деплоя на Render: nginx (статика + прокси `/api`), backend, встроенный PostgreSQL; порт — из `PORT`. `backend/Dockerfile` — backend отдельно для dev-стека.
