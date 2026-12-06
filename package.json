@@ -11,7 +11,7 @@
   "packageManager": "pnpm@10.24.0",
   "private": true,
   "scripts": {
-    "api:drift": "pnpm api:generate && git diff --exit-code --ignore-cr-at-eol -- api/generated packages/api-client",
+    "api:drift": "pnpm api:generate && git diff --exit-code -- api/generated packages/api-client",
     "api:generate": "pnpm --filter @call-calendar/api-spec compile",
     "api:lint": "pnpm --filter @call-calendar/api-spec compile",
     "api:vacuum": "vacuum lint api/generated/openapi.yaml -d",

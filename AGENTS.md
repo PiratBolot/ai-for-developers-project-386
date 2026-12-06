@@ -62,6 +62,7 @@ pnpm --filter @call-calendar/web exec vitest run src/App.test.tsx
 - `pnpm api:lint` не только проверяет, а компилирует TypeSpec и перегенерирует файлы.
 - Backend-тесты поднимают PostgreSQL через Testcontainers; нужен запущенный Docker, `docker compose` для тестов не обязателен.
 - На Windows hadolint запускается через Docker (`scripts/hadolint.mjs`), нативный бинарник падает.
+- Перед созданием нового конфиг-файла (например, `.oxlintrc.json`) проверь `git ls-files <путь>`: glob по умолчанию не показывает dotfiles, и существующий tracked-конфиг легко затереть.
 
 ## Конвенции
 
