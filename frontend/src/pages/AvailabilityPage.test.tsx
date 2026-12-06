@@ -1,0 +1,186 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { AvailabilityPage } from "./AvailabilityPage";
+import type { AvailabilityDto } from "@/lib/api";
+
+vi.mock("@/lib/api", () => ({
+  ApiError: class MockApiError extends Error {
+    readonly status: number;
+    readonly code: string;
+    readonly errors?: Array<{ field: string; code: string; message: string }>;
+
+    constructor(
+      status: number,
+      code: string,
+      message: string,
+      errors?: Array<{ field: string; code: string; message: string }>,
+    ) {
+      super(message);
+      this.status = status;
+      this.code = code;
+      this.errors = errors;
+    }
+  },
+  getAvailability: vi.fn(),
+  putAvailability: vi.fn(),
+}));
+
+import { ApiError, getAvailability, putAvailability } from "@/lib/api";
+
+const mockedGet = vi.mocked(getAvailability);
+const mockedPut = vi.mocked(putAvailability);
+
+// Seed контракта: Пн–Пт 09:00–17:00, сб и вс пустые, Europe/Moscow (ADR-0002)
+const seeded: AvailabilityDto = {
+  timezone: "Europe/Moscow",
+  monday: [{ start: "09:00", end: "17:00" }],
+  tuesday: [{ start: "09:00", end: "17:00" }],
+  wednesday: [{ start: "09:00", end: "17:00" }],
+  thursday: [{ start: "09:00", end: "17:00" }],
+  friday: [{ start: "09:00", end: "17:00" }],
+  saturday: [],
+  sunday: [],
+};
+
+describe("AvailabilityPage", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("renders the pre-filled week Mon-Fri 09-17 with unavailable weekend", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    render(<AvailabilityPage />);
+
+    expect((await screen.findAllByDisplayValue("09:00")).length).toBe(5);
+    expect(screen.getAllByDisplayValue("17:00").length).toBe(5);
+    // Все семь дней на экране
+    for (const label of ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+    // Сб и вс — без интервалов
+    expect(screen.getAllByText("День недоступен для записи.").length).toBe(2);
+    // Пояс календаря предзаполнен
+    const zone = screen.getByLabelText(/пояс календаря/i) as HTMLSelectElement;
+    expect(zone.value).toBe("Europe/Moscow");
+  });
+
+  it("sends the whole week on save and reports success", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    mockedPut.mockResolvedValue(seeded);
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+
+    fireEvent.change(screen.getByLabelText("Пн, интервал 1, начало"), {
+      target: { value: "08:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить доступность/i }));
+
+    await screen.findByText(/доступность сохранена/i);
+    expect(mockedPut).toHaveBeenCalledTimes(1);
+    expect(mockedPut).toHaveBeenCalledWith({
+      ...seeded,
+      monday: [{ start: "08:00", end: "17:00" }],
+    });
+  });
+
+  it("saves the changed calendar timezone with the week", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    mockedPut.mockResolvedValue({ ...seeded, timezone: "Europe/London" });
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+
+    fireEvent.change(screen.getByLabelText(/пояс календаря/i), {
+      target: { value: "Europe/London" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить доступность/i }));
+
+    await screen.findByText(/доступность сохранена/i);
+    expect(mockedPut).toHaveBeenCalledWith({ ...seeded, timezone: "Europe/London" });
+  });
+
+  it("shows overlapping intervals inline and does not call the api", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+
+    // Второй интервал понедельника пересекается с первым 09:00–17:00
+    fireEvent.click(screen.getByRole("button", { name: /добавить интервал \(пн\)/i }));
+    fireEvent.change(screen.getByLabelText("Пн, интервал 2, начало"), {
+      target: { value: "10:00" },
+    });
+    fireEvent.change(screen.getByLabelText("Пн, интервал 2, конец"), {
+      target: { value: "11:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить доступность/i }));
+
+    expect(await screen.findByText("Интервал пересекается с другим")).toBeTruthy();
+    expect(mockedPut).not.toHaveBeenCalled();
+  });
+
+  it("shows invalid bounds inline and does not call the api", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+
+    // «24:00» недопустима как начало интервала
+    fireEvent.change(screen.getByLabelText("Пн, интервал 1, начало"), {
+      target: { value: "24:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить доступность/i }));
+
+    expect(await screen.findByText(/началом быть не может/i)).toBeTruthy();
+    expect(mockedPut).not.toHaveBeenCalled();
+  });
+
+  it("shows server field errors inline and keeps the input", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    mockedPut.mockRejectedValue(
+      new ApiError(400, "validation_failed", "Доступность заполнена с ошибками", [
+        {
+          field: "monday[0].start",
+          code: "invalid",
+          message: "Начало — время «HH:MM»; «24:00» началом быть не может",
+        },
+      ]),
+    );
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+
+    // Черновик валиден для клиента — сервер отвечает ошибкой поля
+    fireEvent.change(screen.getByLabelText("Пн, интервал 1, начало"), {
+      target: { value: "08:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /сохранить доступность/i }));
+
+    expect(await screen.findByText(/началом быть не может/i)).toBeTruthy();
+    expect((screen.getByLabelText("Пн, интервал 1, начало") as HTMLInputElement).value).toBe(
+      "08:00",
+    );
+  });
+
+  it("adds an interval to an unavailable day", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+    expect(screen.getAllByText("День недоступен для записи.").length).toBe(2);
+
+    fireEvent.click(screen.getByRole("button", { name: /добавить интервал \(сб\)/i }));
+
+    expect(screen.getAllByText("День недоступен для записи.").length).toBe(1);
+    expect(screen.getByLabelText("Сб, интервал 1, начало")).toBeTruthy();
+    expect(screen.getByLabelText("Сб, интервал 1, конец")).toBeTruthy();
+  });
+
+  it("removes an interval and makes the day unavailable", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+
+    fireEvent.click(screen.getByRole("button", { name: /удалить интервал 1 \(пн\)/i }));
+
+    expect(screen.getAllByText("День недоступен для записи.").length).toBe(3);
+    expect(screen.queryByLabelText("Пн, интервал 1, начало")).toBeNull();
+  });
+});
