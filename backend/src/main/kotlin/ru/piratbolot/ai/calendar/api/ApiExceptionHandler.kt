@@ -1,6 +1,5 @@
 package ru.piratbolot.ai.calendar.api
 
-import org.apache.tomcat.util.http.InvalidParameterException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -79,8 +78,12 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     /**
      * Кусок строки запроса без имени («=value») Tomcat отвергает при разборе
      * параметров — по контракту это ошибка данных 400 (ADR-0005), а не 5xx.
+     *
+     * Тип — внутренность встроенного Tomcat, а не Spring и не домен: зависимость
+     * содержится в этой единственной полностью квалифицированной ссылке, чтобы
+     * томкатовский класс не стоял в import'ах рядом с исключениями проекта.
      */
-    @ExceptionHandler(InvalidParameterException::class)
+    @ExceptionHandler(org.apache.tomcat.util.http.InvalidParameterException::class)
     fun handleInvalidParameter(): ResponseEntity<ApiErrorResponse> =
         ResponseEntity
             .badRequest()
