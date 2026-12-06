@@ -71,6 +71,44 @@ model FieldError {
   message: string;
 }
 
+/** Интервал доступности — «HH:MM» минутной гранулярности (ADR-0002). */
+model AvailabilityInterval {
+  /** Начало «HH:MM»; «24:00» началом не бывает */
+  @pattern("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+  start: string;
+
+  /** Конец «HH:MM»; полночь записывается как «24:00» — только здесь */
+  @pattern("^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$")
+  end: string;
+}
+
+/** Доступность — интервалы семи дней недели в Поясе календаря (ADR-0002). */
+model Availability {
+  /** Пояс календаря — IANA-строка, например "Europe/Moscow" */
+  timezone: string;
+
+  /** Понедельник; пустой список — день недоступен */
+  monday: AvailabilityInterval[];
+
+  /** Вторник; пустой список — день недоступен */
+  tuesday: AvailabilityInterval[];
+
+  /** Среда; пустой список — день недоступен */
+  wednesday: AvailabilityInterval[];
+
+  /** Четверг; пустой список — день недоступен */
+  thursday: AvailabilityInterval[];
+
+  /** Пятница; пустой список — день недоступен */
+  friday: AvailabilityInterval[];
+
+  /** Суббота; пустой список — день недоступен */
+  saturday: AvailabilityInterval[];
+
+  /** Воскресенье; пустой список — день недоступен */
+  sunday: AvailabilityInterval[];
+}
+
 /** Единый конверт ошибок (ADR-0005). */
 model ErrorResponse {
   /** Машинный код ошибки, например "validation_failed" */
@@ -97,6 +135,24 @@ namespace PublicV1 {
     | {
         @statusCode statusCode: 201;
         ...MeetingType;
+      }
+    | {
+        @statusCode statusCode: 400;
+        ...ErrorResponse;
+      };
+
+  /** Чтение Доступности: все семь дней обязательны, интервалы по возрастанию начала (ADR-0002). */
+  @get
+  @route("/availability")
+  op getAvailability(): Availability;
+
+  /** Атомарная полная замена Доступности; 200 — каноническое сохранённое тело (ADR-0002). */
+  @put
+  @route("/availability")
+  op replaceAvailability(@body body: Availability):
+    | {
+        @statusCode statusCode: 200;
+        ...Availability;
       }
     | {
         @statusCode statusCode: 400;

@@ -1,4 +1,6 @@
 import type {
+  Availability,
+  AvailabilityInterval,
   CreateMeetingTypeRequest,
   ErrorResponse,
   FieldError,
@@ -62,6 +64,8 @@ export function decodeBase64(value: string): Uint8Array | undefined {
   payload: CreateMeetingTypeRequest,
 ) {
   return jsonCreateMeetingTypeRequestToTransportTransform(payload)!;
+}export function replaceAvailabilityPayloadToTransport(payload: Availability) {
+  return jsonAvailabilityToTransportTransform(payload)!;
 }export function jsonArrayMeetingTypeToTransportTransform(
   items_?: Array<MeetingType> | null,
 ): any {
@@ -189,5 +193,69 @@ export function decodeBase64(value: string): Uint8Array | undefined {
   }
     return {
     field: input_.field,code: input_.code,message: input_.message
+  }!;
+}export function jsonAvailabilityToTransportTransform(
+  input_?: Availability | null,
+): any {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    timezone: input_.timezone,monday: jsonArrayAvailabilityIntervalToTransportTransform(input_.monday),tuesday: jsonArrayAvailabilityIntervalToTransportTransform(input_.tuesday),wednesday: jsonArrayAvailabilityIntervalToTransportTransform(input_.wednesday),thursday: jsonArrayAvailabilityIntervalToTransportTransform(input_.thursday),friday: jsonArrayAvailabilityIntervalToTransportTransform(input_.friday),saturday: jsonArrayAvailabilityIntervalToTransportTransform(input_.saturday),sunday: jsonArrayAvailabilityIntervalToTransportTransform(input_.sunday)
+  }!;
+}export function jsonAvailabilityToApplicationTransform(
+  input_?: any,
+): Availability {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    timezone: input_.timezone,monday: jsonArrayAvailabilityIntervalToApplicationTransform(input_.monday),tuesday: jsonArrayAvailabilityIntervalToApplicationTransform(input_.tuesday),wednesday: jsonArrayAvailabilityIntervalToApplicationTransform(input_.wednesday),thursday: jsonArrayAvailabilityIntervalToApplicationTransform(input_.thursday),friday: jsonArrayAvailabilityIntervalToApplicationTransform(input_.friday),saturday: jsonArrayAvailabilityIntervalToApplicationTransform(input_.saturday),sunday: jsonArrayAvailabilityIntervalToApplicationTransform(input_.sunday)
+  }!;
+}export function jsonArrayAvailabilityIntervalToTransportTransform(
+  items_?: Array<AvailabilityInterval> | null,
+): any {
+  if(!items_) {
+    return items_ as any;
+  }
+  const _transformedArray = [];
+
+  for (const item of items_ ?? []) {
+    const transformedItem = jsonAvailabilityIntervalToTransportTransform(item as any);
+    _transformedArray.push(transformedItem);
+  }
+
+  return _transformedArray as any;
+}export function jsonArrayAvailabilityIntervalToApplicationTransform(
+  items_?: any,
+): Array<AvailabilityInterval> {
+  if(!items_) {
+    return items_ as any;
+  }
+  const _transformedArray = [];
+
+  for (const item of items_ ?? []) {
+    const transformedItem = jsonAvailabilityIntervalToApplicationTransform(item as any);
+    _transformedArray.push(transformedItem);
+  }
+
+  return _transformedArray as any;
+}export function jsonAvailabilityIntervalToTransportTransform(
+  input_?: AvailabilityInterval | null,
+): any {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    start: input_.start,end: input_.end
+  }!;
+}export function jsonAvailabilityIntervalToApplicationTransform(
+  input_?: any,
+): AvailabilityInterval {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    start: input_.start,end: input_.end
   }!;
 }
