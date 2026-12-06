@@ -153,14 +153,12 @@ components:
         - durationMinutes
       properties:
         name:
-          allOf:
-            - $ref: '#/components/schemas/Text'
+          type: string
           minLength: 1
           maxLength: 100
           description: Название; непустое после trim, максимум 100 символов
         description:
-          allOf:
-            - $ref: '#/components/schemas/Text'
+          type: string
           minLength: 1
           maxLength: 500
           description: Описание; непустое после trim, максимум 500 символов
@@ -219,14 +217,12 @@ components:
             - $ref: '#/components/schemas/Uuid'
           description: Идентификатор; генерирует сервер — UUIDv7
         name:
-          allOf:
-            - $ref: '#/components/schemas/Text'
+          type: string
           minLength: 1
           maxLength: 100
           description: Название; непустое после trim, максимум 100 символов
         description:
-          allOf:
-            - $ref: '#/components/schemas/Text'
+          type: string
           minLength: 1
           maxLength: 500
           description: Описание; непустое после trim, максимум 500 символов
@@ -237,13 +233,6 @@ components:
           maximum: 1440
           description: Длительность в минутах, от 5 до 1440; задаёт Шаг стартов Слотов
       description: Тип встречи — то, на что Гость записывается (GLOSSARY).
-    Text:
-      type: string
-      pattern: ^[^\x00]*$
-      description: |-
-        Текстовое поле — без нулевого символа: Postgres text его не хранит,
-        поэтому такой ввод — ошибка данных (400), а не ошибка сервера.
-        (\\x00 — регэксп-эскейп нулевого символа: в TypeSpec-строках нет \\u.)
     Uuid:
       type: string
       format: uuid

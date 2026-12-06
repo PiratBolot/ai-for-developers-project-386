@@ -28,12 +28,6 @@ export interface MeetingType {
  */
 export type Uuid = string;
 /**
- * Текстовое поле — без нулевого символа: Postgres text его не хранит,
- * поэтому такой ввод — ошибка данных (400), а не ошибка сервера.
- * (\\x00 — регэксп-эскейп нулевого символа: в TypeSpec-строках нет \\u.)
- */
-export type Text = string;
-/**
  * A 32-bit integer. (`-2,147,483,648` to `2,147,483,647`)
  */
 export type Int32 = number;
