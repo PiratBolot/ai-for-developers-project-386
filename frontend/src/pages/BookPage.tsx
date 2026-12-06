@@ -287,7 +287,7 @@ export function BookPage() {
                 <h2 className="font-heading text-lg font-medium">Выберите время</h2>
                 {tzLabel !== null && (
                   <p className="text-sm text-muted-foreground">
-                    Пояс календаря: {tzLabel} — время показано в поясе владельца.
+                    Пояс календаря: {tzLabel} — время показано в Поясе календаря.
                   </p>
                 )}
                 <SlotPicker
