@@ -62,7 +62,7 @@ class SlotsApiTest {
                 """.trimIndent(),
             ).update()
         insertMeetingType(hourTypeId, "Разбор кода", 60)
-        insertMeetingType(halfHourTypeId, "Вводный звонок", 30)
+        insertMeetingType(halfHourTypeId, "Вводная встреча", 30)
     }
 
     @Test

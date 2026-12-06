@@ -207,7 +207,7 @@ describe("AvailabilityPage", () => {
     mockedMeetings.mockResolvedValue([
       // Понедельничная Встреча накрыта seed'ом 09:00–17:00, воскресная — нет
       meetingOn("2026-12-07", "10:00", "11:00", "Разбор кода"),
-      meetingOn("2026-12-13", "11:00", "12:00", "Вводный звонок"),
+      meetingOn("2026-12-13", "11:00", "12:00", "Вводная встреча"),
     ]);
     render(<AvailabilityPage />);
     await screen.findAllByDisplayValue("09:00");
@@ -231,7 +231,9 @@ describe("AvailabilityPage", () => {
   it("saves the week despite meetings outside it — PUT is not rejected", async () => {
     mockedGet.mockResolvedValue(seeded);
     mockedPut.mockResolvedValue(seeded);
-    mockedMeetings.mockResolvedValue([meetingOn("2026-12-13", "11:00", "12:00", "Вводный звонок")]);
+    mockedMeetings.mockResolvedValue([
+      meetingOn("2026-12-13", "11:00", "12:00", "Вводная встреча"),
+    ]);
     render(<AvailabilityPage />);
     await screen.findAllByDisplayValue("09:00");
     expect(await screen.findByText(/останется 1 Встреча/)).toBeTruthy();

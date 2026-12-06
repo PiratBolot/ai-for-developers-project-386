@@ -41,7 +41,7 @@ const meetings: MeetingDto[] = [
   },
   {
     id: "0198f6a1-7a2b-7000-8000-0000000000a2",
-    meetingType: { id: "0198f6a1-7a2b-7000-8000-000000000030", name: "Вводный звонок" },
+    meetingType: { id: "0198f6a1-7a2b-7000-8000-000000000030", name: "Вводная встреча" },
     date: "2026-12-09",
     startTime: "15:30",
     endTime: "16:00",
@@ -67,7 +67,7 @@ describe("MeetingsPage", () => {
     // Комментарий гостя показывается (ADR-0003)
     expect(screen.getByText(/Подготовлю вопросы заранее/)).toBeTruthy();
     // Вторая Встреча — другого Типа, без Комментария
-    expect(screen.getByText("Вводный звонок")).toBeTruthy();
+    expect(screen.getByText("Вводная встреча")).toBeTruthy();
     expect(screen.getByText(/среда, 9 декабря · 15:30–16:00/)).toBeTruthy();
     expect(screen.getByText("Игорь Степанов")).toBeTruthy();
   });

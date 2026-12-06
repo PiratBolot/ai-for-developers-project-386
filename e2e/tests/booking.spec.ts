@@ -12,7 +12,7 @@ const apiBase = process.env.E2E_API_URL ?? "http://127.0.0.1:8080/api/calendar";
 
 /** Длительность Типа встречи — она же Шаг стартов Слотов (ADR-0001). */
 const DURATION_MINUTES = 30;
-const TYPE_NAME = "Созвон по проекту";
+const TYPE_NAME = "Обсуждение по проекту";
 const TYPE_DESCRIPTION = "Сквозной сценарий: от выбора типа до подтверждения Записи";
 const GUEST_NAME = "Гость E2E";
 const GUEST_EMAIL = "guest@e2e.example";

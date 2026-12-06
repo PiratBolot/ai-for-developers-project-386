@@ -45,7 +45,7 @@ const busyDate = window[2];
 const types: MeetingTypeDto[] = [
   {
     id: "0198f6a1-7a2b-7000-8000-000000000001",
-    name: "Вводный звонок",
+    name: "Вводная встреча",
     description: "Знакомимся, обсуждаем задачу и договариваемся о следующем шаге.",
     durationMinutes: 30,
   },
@@ -101,7 +101,7 @@ describe("BookPage", () => {
   it("lists meeting types with name, description and duration", async () => {
     render(<BookPage />);
 
-    expect(await screen.findByText("Вводный звонок")).toBeTruthy();
+    expect(await screen.findByText("Вводная встреча")).toBeTruthy();
     expect(
       screen.getByText("Знакомимся, обсуждаем задачу и договариваемся о следующем шаге."),
     ).toBeTruthy();

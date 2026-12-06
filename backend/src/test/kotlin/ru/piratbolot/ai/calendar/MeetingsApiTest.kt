@@ -71,7 +71,7 @@ class MeetingsApiTest {
                 """.trimIndent(),
             ).update()
         insertMeetingType(hourTypeId, "Разбор кода", 60)
-        insertMeetingType(halfHourTypeId, "Вводный звонок", 30)
+        insertMeetingType(halfHourTypeId, "Вводная встреча", 30)
         testClock.set(Instant.parse("2026-12-07T10:30:45Z"))
     }
 
