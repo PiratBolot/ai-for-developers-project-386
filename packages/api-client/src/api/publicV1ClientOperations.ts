@@ -9,12 +9,17 @@ import {
   jsonArrayStringToApplicationTransform,
   jsonAvailabilityToApplicationTransform,
   jsonAvailabilityToTransportTransform,
+  jsonCreateMeetingRequestToTransportTransform,
   jsonCreateMeetingTypeRequestToTransportTransform,
+  jsonGuestToApplicationTransform,
+  jsonMeetingTypeSummaryToApplicationTransform,
 } from "../models/internal/serializers.js";
 import {
   Availability,
+  CreateMeetingRequest,
   CreateMeetingTypeRequest,
   type ErrorResponse,
+  type Meeting,
   type MeetingType,
   type SlotsResponse,
 } from "../models/models.js";
@@ -188,6 +193,61 @@ export async function replaceAvailability(
     }!;
   }
   if (+response.status === 400 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
+    }!;
+  }
+  throw createRestError(response);
+}
+;
+export interface CreateMeetingOptions extends OperationOptions {}
+/**
+ * Подтверждение Записи Гостем: создание Встречи (GLOSSARY, ADR-0005, ADR-0006).
+ * Конвейер проверок фиксирован: 400 — ошибки данных, 404 — неизвестный Тип
+ * встречи, 422 — перевалидация Слота по актуальному «сейчас», Окну записи и
+ * сетке Доступности (ADR-0004), 409 — Конфликт занятости; примыкание допустимо,
+ * пересечение ловит exclusion-констрейнт.
+ *
+ * @param {PublicV1ClientContext} client
+ * @param {CreateMeetingRequest} body
+ * @param {CreateMeetingOptions} [options]
+ */
+export async function createMeeting(
+  client: PublicV1ClientContext,
+  body: CreateMeetingRequest,
+  options?: CreateMeetingOptions,
+): Promise<Meeting | ErrorResponse | ErrorResponse | ErrorResponse | ErrorResponse> {
+  const path = parse("/public/v1/meetings").expand({});
+  const httpRequestOptions = {
+    headers: {},body: jsonCreateMeetingRequestToTransportTransform(body),
+  };
+  const response = await client.pathUnchecked(path).post(httpRequestOptions);
+
+
+  if (typeof options?.operationOptions?.onResponse === "function") {
+    options?.operationOptions?.onResponse(response);
+  }
+  if (+response.status === 201 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      id: response.body.id,meetingType: jsonMeetingTypeSummaryToApplicationTransform(response.body.meetingType),date: response.body.date,startTime: response.body.startTime,endTime: response.body.endTime,guest: jsonGuestToApplicationTransform(response.body.guest)
+    }!;
+  }
+  if (+response.status === 400 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
+    }!;
+  }
+  if (+response.status === 404 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
+    }!;
+  }
+  if (+response.status === 422 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
+    }!;
+  }
+  if (+response.status === 409 && response.headers["content-type"]?.includes("application/json")) {
     return {
       code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
     }!;

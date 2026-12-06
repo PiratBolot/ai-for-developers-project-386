@@ -1,10 +1,14 @@
 import type {
   Availability,
   AvailabilityInterval,
+  CreateMeetingRequest,
   CreateMeetingTypeRequest,
   ErrorResponse,
   FieldError,
+  Guest,
+  Meeting,
   MeetingType,
+  MeetingTypeSummary,
   SlotsResponse,
 } from "../models.js";
 
@@ -67,6 +71,10 @@ export function decodeBase64(value: string): Uint8Array | undefined {
   return jsonCreateMeetingTypeRequestToTransportTransform(payload)!;
 }export function replaceAvailabilityPayloadToTransport(payload: Availability) {
   return jsonAvailabilityToTransportTransform(payload)!;
+}export function createMeetingPayloadToTransport(
+  payload: CreateMeetingRequest,
+) {
+  return jsonCreateMeetingRequestToTransportTransform(payload)!;
 }export function jsonArrayMeetingTypeToTransportTransform(
   items_?: Array<MeetingType> | null,
 ): any {
@@ -304,5 +312,69 @@ export function decodeBase64(value: string): Uint8Array | undefined {
   }
     return {
     start: input_.start,end: input_.end
+  }!;
+}export function jsonCreateMeetingRequestToTransportTransform(
+  input_?: CreateMeetingRequest | null,
+): any {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    meetingTypeId: input_.meetingTypeId,date: input_.date,startTime: input_.startTime,guest: jsonGuestToTransportTransform(input_.guest)
+  }!;
+}export function jsonCreateMeetingRequestToApplicationTransform(
+  input_?: any,
+): CreateMeetingRequest {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    meetingTypeId: input_.meetingTypeId,date: input_.date,startTime: input_.startTime,guest: jsonGuestToApplicationTransform(input_.guest)
+  }!;
+}export function jsonGuestToTransportTransform(input_?: Guest | null): any {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    name: input_.name,email: input_.email,comment: input_.comment
+  }!;
+}export function jsonGuestToApplicationTransform(input_?: any): Guest {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    name: input_.name,email: input_.email,comment: input_.comment
+  }!;
+}export function jsonMeetingToTransportTransform(input_?: Meeting | null): any {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    id: input_.id,meetingType: jsonMeetingTypeSummaryToTransportTransform(input_.meetingType),date: input_.date,startTime: input_.startTime,endTime: input_.endTime,guest: jsonGuestToTransportTransform(input_.guest)
+  }!;
+}export function jsonMeetingToApplicationTransform(input_?: any): Meeting {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    id: input_.id,meetingType: jsonMeetingTypeSummaryToApplicationTransform(input_.meetingType),date: input_.date,startTime: input_.startTime,endTime: input_.endTime,guest: jsonGuestToApplicationTransform(input_.guest)
+  }!;
+}export function jsonMeetingTypeSummaryToTransportTransform(
+  input_?: MeetingTypeSummary | null,
+): any {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    id: input_.id,name: input_.name
+  }!;
+}export function jsonMeetingTypeSummaryToApplicationTransform(
+  input_?: any,
+): MeetingTypeSummary {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    id: input_.id,name: input_.name
   }!;
 }

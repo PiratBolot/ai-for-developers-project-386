@@ -162,3 +162,83 @@ export interface AvailabilityInterval {
    */
   end: string;
 }
+/**
+ * Запрос подтверждения Записи — создание Встречи (ADR-0005, ADR-0006).
+ */
+export interface CreateMeetingRequest {
+  /**
+   * Идентификатор Типа встречи
+   */
+  meetingTypeId: string;
+  /**
+   * Дата Слота «YYYY-MM-DD» в Поясе календаря
+   */
+  date: string;
+  /**
+   * Старт Слота «HH:MM»; «24:00» стартом не бывает
+   */
+  startTime: string;
+  /**
+   * Данные гостя (ADR-0003)
+   */
+  guest: Guest;
+}
+/**
+ * Данные гостя — имя, почта и опциональный Комментарий (GLOSSARY, ADR-0003).
+ */
+export interface Guest {
+  /**
+   * Имя; непустое после trim, максимум 100 символов
+   */
+  name: string;
+  /**
+   * Почта; прагматичный шаблон — один «
+   */
+  email: string;
+  /**
+   * Комментарий; опционален — если введён, непустой после trim, максимум 500
+   */
+  comment?: string;
+}
+/**
+ * Встреча — подтверждённая Запись (GLOSSARY, ADR-0005, ADR-0006).
+ */
+export interface Meeting {
+  /**
+   * Идентификатор; генерирует сервер — UUIDv7
+   */
+  id: string;
+  /**
+   * Тип встречи — id и название
+   */
+  meetingType: MeetingTypeSummary;
+  /**
+   * Дата «YYYY-MM-DD» в Поясе календаря — как выбрал Гость
+   */
+  date: string;
+  /**
+   * Старт «HH:MM» — как выбрал Гость
+   */
+  startTime: string;
+  /**
+   * Конец «HH:MM»; полночь записывается как «24:00»
+   */
+  endTime: string;
+  /**
+   * Данные гостя (ADR-0003)
+   */
+  guest: Guest;
+}
+/**
+ * Тип встречи в составе Встречи — id и название (ADR-0005).
+ */
+export interface MeetingTypeSummary {
+  /**
+   * Идентификатор
+   */
+  id: string;
+  /**
+   * Название
+   */
+  name: string;
+}
