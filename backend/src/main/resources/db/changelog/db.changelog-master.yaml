@@ -1,3 +1,5 @@
 databaseChangeLog:
   - include:
       file: db/changelog/changes/001-scaffold.yaml
+  - include:
+      file: db/changelog/changes/002-meeting-types.yaml
