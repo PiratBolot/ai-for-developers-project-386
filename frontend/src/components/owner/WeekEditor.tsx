@@ -24,7 +24,9 @@ import { cn } from "@/lib/utils";
 
 const DAY_LABELS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
-/** Варианты Пояса календаря; интервалы — локальные времена в этом поясе. */
+/** Быстрые варианты Пояса календаря; владелец может вписать любой IANA-пояс —
+ *  контракт принимает его, правильность строки проверит зеркало правил
+ *  (validateAvailability) и сервер (400, ADR-0005). */
 const TIME_ZONE_OPTIONS = [
   "Europe/Moscow",
   "Europe/Kaliningrad",
@@ -33,6 +35,9 @@ const TIME_ZONE_OPTIONS = [
   "America/New_York",
   "UTC",
 ];
+
+/** Имя списка быстрых вариантов для datalist. */
+const TIME_ZONE_LIST_ID = "calendar-timezone-options";
 
 type Draft = { timezone: string; days: IntervalInput[][] };
 
@@ -175,17 +180,21 @@ export function WeekEditor({ initial, meetings }: WeekEditorProps) {
     <div className="grid max-w-2xl gap-4">
       <label className="grid gap-1.5 text-sm font-medium">
         Пояс календаря
-        <select
+        {/* input + datalist, а не select: история 10 — менять Пояс календаря
+            на любой IANA-пояс, а шесть быстрых вариантов — только подсказка.
+            Неизвестную строку отвергает зеркало правил и сервер (400). */}
+        <input
+          list={TIME_ZONE_LIST_ID}
           value={draft.timezone}
+          aria-invalid={errors.timezone === undefined ? undefined : true}
           onChange={(event) => setDraft((prev) => ({ ...prev, timezone: event.target.value }))}
           className="h-9 w-full max-w-xs rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
+        />
+        <datalist id={TIME_ZONE_LIST_ID}>
           {TIME_ZONE_OPTIONS.map((zone) => (
-            <option key={zone} value={zone}>
-              {zone}
-            </option>
+            <option key={zone} value={zone} />
           ))}
-        </select>
+        </datalist>
         {errors.timezone !== undefined && (
           <span className="text-xs font-normal text-destructive">{errors.timezone}</span>
         )}

@@ -70,7 +70,7 @@ describe("AvailabilityPage", () => {
     // Сб и вс — без интервалов
     expect(screen.getAllByText("День недоступен для записи.").length).toBe(2);
     // Пояс календаря предзаполнен
-    const zone = screen.getByLabelText(/пояс календаря/i) as HTMLSelectElement;
+    const zone = screen.getByLabelText(/пояс календаря/i) as HTMLInputElement;
     expect(zone.value).toBe("Europe/Moscow");
   });
 
@@ -95,17 +95,18 @@ describe("AvailabilityPage", () => {
 
   it("saves the changed calendar timezone with the week", async () => {
     mockedGet.mockResolvedValue(seeded);
-    mockedPut.mockResolvedValue({ ...seeded, timezone: "Europe/London" });
+    mockedPut.mockResolvedValue({ ...seeded, timezone: "Asia/Vladivostok" });
     render(<AvailabilityPage />);
     await screen.findAllByDisplayValue("09:00");
 
+    // История 10: любой IANA-пояс — не только быстрые варианты списка
     fireEvent.change(screen.getByLabelText(/пояс календаря/i), {
-      target: { value: "Europe/London" },
+      target: { value: "Asia/Vladivostok" },
     });
     fireEvent.click(screen.getByRole("button", { name: /сохранить доступность/i }));
 
     await screen.findByText(/доступность сохранена/i);
-    expect(mockedPut).toHaveBeenCalledWith({ ...seeded, timezone: "Europe/London" });
+    expect(mockedPut).toHaveBeenCalledWith({ ...seeded, timezone: "Asia/Vladivostok" });
   });
 
   it("shows overlapping intervals inline and does not call the api", async () => {
