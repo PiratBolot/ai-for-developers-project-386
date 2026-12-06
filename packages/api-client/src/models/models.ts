@@ -96,6 +96,23 @@ export interface FieldError {
   message: string;
 }
 /**
+ * Выдача Слотов: дата, Пояс календаря и свободные старты (ADR-0005).
+ */
+export interface SlotsResponse {
+  /**
+   * Дата, для которой выданы Слоты, «YYYY-MM-DD»
+   */
+  date: string;
+  /**
+   * Пояс календаря, в котором вычислены Слоты (ADR-0004)
+   */
+  timezone: string;
+  /**
+   * Свободные старты «HH:MM» по возрастанию; вне Окна записи — пустой (ADR-0004)
+   */
+  starts: Array<string>;
+}
+/**
  * Доступность — интервалы семи дней недели в Поясе календаря (ADR-0002).
  */
 export interface Availability {
