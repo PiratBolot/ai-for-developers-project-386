@@ -4,14 +4,14 @@ import {
   getClient,
 } from "@typespec/ts-http-runtime";
 
-export interface SystemClientContext extends Client {
+export interface PublicV1ClientContext extends Client {
 
-}export interface SystemClientOptions extends ClientOptions {
+}export interface PublicV1ClientOptions extends ClientOptions {
   endpoint?: string;
-}export function createSystemClientContext(
+}export function createPublicV1ClientContext(
   endpoint: "http://localhost:8080/api/calendar" | "https://localhost/api/calendar" | string,
-  options?: SystemClientOptions,
-): SystemClientContext {
+  options?: PublicV1ClientOptions,
+): PublicV1ClientContext {
   const params: Record<string, any> = {
     endpoint: options?.endpoint ?? "http://localhost:8080/api/calendar"
   };

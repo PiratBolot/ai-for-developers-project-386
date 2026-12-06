@@ -58,7 +58,7 @@ pnpm --filter @call-calendar/web exec vitest run src/App.test.tsx
 ## Подводные камни
 
 - `frontend:typecheck` (`tsc`) резолвит SDK через `packages/api-client/dist`, Vite/Vitest — через `src`. `mise run frontend:typecheck` сначала гоняет `api:lint` и `api-client:build`; сырой `pnpm frontend:typecheck` — без сборки SDK.
-- Сгенерированный `SystemClient` игнорирует первый аргумент конструктора как base URL; endpoint передаётся в options: `new SystemClient(base, { endpoint: base })` (см. `frontend/src/App.tsx`).
+- Сгенерированный `PublicV1Client` игнорирует первый аргумент конструктора как base URL; endpoint передаётся в options: `new PublicV1Client(base, { endpoint: base })` (см. `frontend/src/lib/api.ts`).
 - `pnpm api:lint` не только проверяет, а компилирует TypeSpec и перегенерирует файлы.
 - Backend-тесты поднимают PostgreSQL через Testcontainers; нужен запущенный Docker, `docker compose` для тестов не обязателен.
 - На Windows hadolint запускается через Docker (`scripts/hadolint.mjs`), нативный бинарник падает.

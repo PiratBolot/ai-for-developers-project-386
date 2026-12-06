@@ -1,13 +1,14 @@
 openapi: 3.0.0
 info:
   title: Calendar service
-  description: Временный health; удалить после появления продуктовых операций.
+  description: Календарь звонков — операции `/public/v1` (ADR-0005).
   version: 0.0.0
 tags: []
 paths:
-  /public/v1/system/health:
+  /public/v1/meeting-types:
     get:
-      operationId: System_health
+      operationId: PublicV1_listMeetingTypes
+      description: Список Типов встреч, по названию asc; пустой список валиден (ADR-0005).
       parameters: []
       responses:
         '200':
@@ -15,17 +16,126 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HealthResponse'
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingType'
+    post:
+      operationId: PublicV1_createMeetingType
+      description: Создание Типа встречи; id — серверный UUIDv7 (ADR-0005).
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMeetingTypeRequest'
 components:
   schemas:
-    HealthResponse:
+    CreateMeetingTypeRequest:
       type: object
       required:
-        - status
+        - name
+        - description
+        - durationMinutes
       properties:
-        status:
+        name:
           type: string
-          description: Статус сервиса, например UP
+          minLength: 1
+          maxLength: 100
+          description: Название; непустое после trim, максимум 100 символов
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Описание; непустое после trim, максимум 500 символов
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 5
+          maximum: 1440
+          description: Длительность в минутах, целое от 5 до 1440
+      description: Запрос создания Типа встречи; id генерирует сервер (ADR-0005).
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Машинный код ошибки, например "validation_failed"
+        message:
+          type: string
+          description: Человекочитаемое сообщение
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Детали по полям — для ошибок данных
+      description: Единый конверт ошибок (ADR-0005).
+    FieldError:
+      type: object
+      required:
+        - field
+        - code
+        - message
+      properties:
+        field:
+          type: string
+          description: Имя поля запроса, например "name"
+        code:
+          type: string
+          description: Машинный код ошибки поля, например "empty"
+        message:
+          type: string
+          description: Человекочитаемое сообщение
+      description: Ошибка одного поля в конверте ошибок (ADR-0005).
+    MeetingType:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - durationMinutes
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/Uuid'
+          description: Идентификатор; генерирует сервер — UUIDv7
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Название; непустое после trim, максимум 100 символов
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Описание; непустое после trim, максимум 500 символов
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 5
+          maximum: 1440
+          description: Длительность в минутах, от 5 до 1440; задаёт Шаг стартов Слотов
+      description: Тип встречи — то, на что Гость записывается (GLOSSARY).
+    Uuid:
+      type: string
+      format: uuid
+      description: 'Идентификатор — UUID (`format: uuid` на проводе, ADR-0005).'
 servers:
   - url: http://localhost:8080/api/calendar
     description: Backend direct
