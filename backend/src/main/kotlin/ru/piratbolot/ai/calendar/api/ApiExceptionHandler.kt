@@ -1,5 +1,6 @@
 package ru.piratbolot.ai.calendar.api
 
+import org.apache.tomcat.util.http.InvalidParameterException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -57,6 +58,16 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         ResponseEntity
             .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
             .body(ApiErrorResponse("unsupported_media_type", "Content-Type запроса не поддерживается"))
+
+    /**
+     * Кусок строки запроса без имени («=value») Tomcat отвергает при разборе
+     * параметров — по контракту это ошибка данных 400 (ADR-0005), а не 5xx.
+     */
+    @ExceptionHandler(InvalidParameterException::class)
+    fun handleInvalidParameter(): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity
+            .badRequest()
+            .body(ApiErrorResponse("bad_request", "Строка запроса задана неверно"))
 
     @ExceptionHandler(Exception::class)
     fun handleUnexpected(): ResponseEntity<ApiErrorResponse> =

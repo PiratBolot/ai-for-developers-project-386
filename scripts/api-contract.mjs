@@ -287,6 +287,7 @@ async function main() {
       log('schemathesis не смог протестировать операции (код 2) — проверь контракт');
       process.exitCode = 1;
     } else {
+      printBackendTail(backend);
       log(`schemathesis нашёл несоответствия контракту (код ${code})`);
       process.exitCode = 1;
     }
