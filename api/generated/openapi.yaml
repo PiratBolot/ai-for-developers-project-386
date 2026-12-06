@@ -77,6 +77,46 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMeetingTypeRequest'
+  /public/v1/meeting-types/{typeId}/slots:
+    get:
+      operationId: PublicV1_listSlots
+      description: |-
+        Слоты дня для Типа встречи: Доступность минус Встречи минус прошедшие
+        старты, Шаг стартов равен длительности типа (ADR-0001, ADR-0004, ADR-0006).
+        Вне Окна записи или в прошедшем дне — пустой starts (ADR-0004).
+      parameters:
+        - name: typeId
+          in: path
+          required: true
+          description: Идентификатор Типа встречи
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: date
+          in: query
+          required: true
+          description: Дата «YYYY-MM-DD» в Поясе календаря
+          schema:
+            type: string
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotsResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
     Availability:
@@ -233,6 +273,26 @@ components:
           maximum: 1440
           description: Длительность в минутах, от 5 до 1440; задаёт Шаг стартов Слотов
       description: Тип встречи — то, на что Гость записывается (GLOSSARY).
+    SlotsResponse:
+      type: object
+      required:
+        - date
+        - timezone
+        - starts
+      properties:
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Дата, для которой выданы Слоты, «YYYY-MM-DD»
+        timezone:
+          type: string
+          description: Пояс календаря, в котором вычислены Слоты (ADR-0004)
+        starts:
+          type: array
+          items:
+            type: string
+          description: Свободные старты «HH:MM» по возрастанию; вне Окна записи — пустой (ADR-0004)
+      description: 'Выдача Слотов: дата, Пояс календаря и свободные старты (ADR-0005).'
     Uuid:
       type: string
       format: uuid

@@ -5,6 +5,7 @@ import type {
   ErrorResponse,
   FieldError,
   MeetingType,
+  SlotsResponse,
 } from "../models.js";
 
 export function decodeBase64(value: string): Uint8Array | undefined {
@@ -194,6 +195,52 @@ export function decodeBase64(value: string): Uint8Array | undefined {
     return {
     field: input_.field,code: input_.code,message: input_.message
   }!;
+}export function jsonSlotsResponseToTransportTransform(
+  input_?: SlotsResponse | null,
+): any {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    date: input_.date,timezone: input_.timezone,starts: jsonArrayStringToTransportTransform(input_.starts)
+  }!;
+}export function jsonSlotsResponseToApplicationTransform(
+  input_?: any,
+): SlotsResponse {
+  if(!input_) {
+    return input_ as any;
+  }
+    return {
+    date: input_.date,timezone: input_.timezone,starts: jsonArrayStringToApplicationTransform(input_.starts)
+  }!;
+}export function jsonArrayStringToTransportTransform(
+  items_?: Array<string> | null,
+): any {
+  if(!items_) {
+    return items_ as any;
+  }
+  const _transformedArray = [];
+
+  for (const item of items_ ?? []) {
+    const transformedItem = item as any;
+    _transformedArray.push(transformedItem);
+  }
+
+  return _transformedArray as any;
+}export function jsonArrayStringToApplicationTransform(
+  items_?: any,
+): Array<string> {
+  if(!items_) {
+    return items_ as any;
+  }
+  const _transformedArray = [];
+
+  for (const item of items_ ?? []) {
+    const transformedItem = item as any;
+    _transformedArray.push(transformedItem);
+  }
+
+  return _transformedArray as any;
 }export function jsonAvailabilityToTransportTransform(
   input_?: Availability | null,
 ): any {

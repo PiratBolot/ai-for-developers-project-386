@@ -51,6 +51,19 @@ model CreateMeetingTypeRequest {
   durationMinutes: int32;
 }
 
+/** Выдача Слотов: дата, Пояс календаря и свободные старты (ADR-0005). */
+model SlotsResponse {
+  /** Дата, для которой выданы Слоты, «YYYY-MM-DD» */
+  @pattern("^\\d{4}-\\d{2}-\\d{2}$")
+  date: string;
+
+  /** Пояс календаря, в котором вычислены Слоты (ADR-0004) */
+  timezone: string;
+
+  /** Свободные старты «HH:MM» по возрастанию; вне Окна записи — пустой (ADR-0004) */
+  starts: string[];
+}
+
 /** Ошибка одного поля в конверте ошибок (ADR-0005). */
 model FieldError {
   /** Имя поля запроса, например "name" */
@@ -130,6 +143,31 @@ namespace PublicV1 {
       }
     | {
         @statusCode statusCode: 400;
+        ...ErrorResponse;
+      };
+
+  /** Слоты дня для Типа встречи: Доступность минус Встречи минус прошедшие
+   *  старты, Шаг стартов равен длительности типа (ADR-0001, ADR-0004, ADR-0006).
+   *  Вне Окна записи или в прошедшем дне — пустой starts (ADR-0004). */
+  @get
+  @route("/meeting-types/{typeId}/slots")
+  op listSlots(
+    /** Идентификатор Типа встречи */
+    @path typeId: Uuid,
+
+    /** Дата «YYYY-MM-DD» в Поясе календаря */
+    @query date: string,
+  ):
+    | {
+        @statusCode statusCode: 200;
+        ...SlotsResponse;
+      }
+    | {
+        @statusCode statusCode: 400;
+        ...ErrorResponse;
+      }
+    | {
+        @statusCode statusCode: 404;
         ...ErrorResponse;
       };
 

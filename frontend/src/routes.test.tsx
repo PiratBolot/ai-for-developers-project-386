@@ -4,10 +4,7 @@ import { MemoryRouter } from "react-router";
 
 import { RootRoutes } from "./routes";
 
-const stubRoutes = [
-  { path: "/book", title: "Запись на встречу" },
-  { path: "/owner/meetings", title: "Предстоящие встречи" },
-];
+const stubRoutes = [{ path: "/owner/meetings", title: "Предстоящие встречи" }];
 
 const navLabels = ["Главная", "Записаться", "Типы встреч", "Доступность", "Предстоящие встречи"];
 

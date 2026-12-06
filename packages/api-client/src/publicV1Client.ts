@@ -10,6 +10,8 @@ import {
   GetAvailabilityOptions,
   listMeetingTypes,
   ListMeetingTypesOptions,
+  listSlots,
+  ListSlotsOptions,
   replaceAvailability,
   ReplaceAvailabilityOptions,
 } from "./api/publicV1ClientOperations.js";
@@ -43,6 +45,18 @@ export class PublicV1Client {
     options?: CreateMeetingTypeOptions,
   ) {
     return createMeetingType(this.#context, body, options);
+  };
+  /**
+   * Слоты дня для Типа встречи: Доступность минус Встречи минус прошедшие
+   * старты, Шаг стартов равен длительности типа (ADR-0001, ADR-0004, ADR-0006).
+   * Вне Окна записи или в прошедшем дне — пустой starts (ADR-0004).
+   *
+   * @param {string} typeId
+   * @param {string} date
+   * @param {ListSlotsOptions} [options]
+   */
+  async listSlots(typeId: string, date: string, options?: ListSlotsOptions) {
+    return listSlots(this.#context, typeId, date, options);
   };
   /**
    * Чтение Доступности: все семь дней обязательны, интервалы по возрастанию

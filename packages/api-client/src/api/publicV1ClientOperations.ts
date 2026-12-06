@@ -6,6 +6,7 @@ import {
   jsonArrayAvailabilityIntervalToApplicationTransform,
   jsonArrayFieldErrorToApplicationTransform,
   jsonArrayMeetingTypeToApplicationTransform,
+  jsonArrayStringToApplicationTransform,
   jsonAvailabilityToApplicationTransform,
   jsonAvailabilityToTransportTransform,
   jsonCreateMeetingTypeRequestToTransportTransform,
@@ -15,6 +16,7 @@ import {
   CreateMeetingTypeRequest,
   type ErrorResponse,
   type MeetingType,
+  type SlotsResponse,
 } from "../models/models.js";
 
 export interface ListMeetingTypesOptions extends OperationOptions {}
@@ -73,6 +75,54 @@ export async function createMeetingType(
     }!;
   }
   if (+response.status === 400 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
+    }!;
+  }
+  throw createRestError(response);
+}
+;
+export interface ListSlotsOptions extends OperationOptions {}
+/**
+ * Слоты дня для Типа встречи: Доступность минус Встречи минус прошедшие старты,
+ * Шаг стартов равен длительности типа (ADR-0001, ADR-0004, ADR-0006). Вне Окна
+ * записи или в прошедшем дне — пустой starts (ADR-0004).
+ *
+ * @param {PublicV1ClientContext} client
+ * @param {string} typeId
+ * @param {string} date
+ * @param {ListSlotsOptions} [options]
+ */
+export async function listSlots(
+  client: PublicV1ClientContext,
+  typeId: string,
+  date: string,
+  options?: ListSlotsOptions,
+): Promise<SlotsResponse | ErrorResponse | ErrorResponse> {
+  const path = parse("/public/v1/meeting-types/{typeId}/slots{?date}").expand({
+    typeId: typeId,
+    date: date
+  });
+  const httpRequestOptions = {
+    headers: {},
+  };
+  const response = await client.pathUnchecked(path).get(httpRequestOptions);
+
+
+  if (typeof options?.operationOptions?.onResponse === "function") {
+    options?.operationOptions?.onResponse(response);
+  }
+  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      date: response.body.date,timezone: response.body.timezone,starts: jsonArrayStringToApplicationTransform(response.body.starts)
+    }!;
+  }
+  if (+response.status === 400 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
+    }!;
+  }
+  if (+response.status === 404 && response.headers["content-type"]?.includes("application/json")) {
     return {
       code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
     }!;
