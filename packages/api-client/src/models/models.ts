@@ -95,3 +95,53 @@ export interface FieldError {
    */
   message: string;
 }
+/**
+ * Доступность — интервалы семи дней недели в Поясе календаря (ADR-0002).
+ */
+export interface Availability {
+  /**
+   * Пояс календаря — IANA-строка, например "Europe/Moscow"
+   */
+  timezone: string;
+  /**
+   * Понедельник; пустой список — день недоступен
+   */
+  monday: Array<AvailabilityInterval>;
+  /**
+   * Вторник; пустой список — день недоступен
+   */
+  tuesday: Array<AvailabilityInterval>;
+  /**
+   * Среда; пустой список — день недоступен
+   */
+  wednesday: Array<AvailabilityInterval>;
+  /**
+   * Четверг; пустой список — день недоступен
+   */
+  thursday: Array<AvailabilityInterval>;
+  /**
+   * Пятница; пустой список — день недоступен
+   */
+  friday: Array<AvailabilityInterval>;
+  /**
+   * Суббота; пустой список — день недоступен
+   */
+  saturday: Array<AvailabilityInterval>;
+  /**
+   * Воскресенье; пустой список — день недоступен
+   */
+  sunday: Array<AvailabilityInterval>;
+}
+/**
+ * Интервал доступности — «HH:MM» минутной гранулярности (ADR-0002).
+ */
+export interface AvailabilityInterval {
+  /**
+   * Начало «HH:MM»; «24:00» началом не бывает
+   */
+  start: string;
+  /**
+   * Конец «HH:MM»; полночь записывается как «24:00» — только здесь
+   */
+  end: string;
+}
