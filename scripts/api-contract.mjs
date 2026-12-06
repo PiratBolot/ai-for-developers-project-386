@@ -250,6 +250,8 @@ async function runSchemathesis(port, schema) {
   const child = spawn('uvx', args, { cwd: root, stdio: 'inherit' });
   const [code] = await new Promise((resolve) => {
     child.on('exit', (statusCode, signal) => resolve([statusCode ?? (signal ? 130 : 1)]));
+    // uvx не запустился — exit может не прийти; ошибка уже напечатана Node'ом
+    child.on('error', () => resolve([1]));
   });
   return code;
 }

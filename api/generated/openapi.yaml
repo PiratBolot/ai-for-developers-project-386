@@ -239,11 +239,11 @@ components:
       description: Тип встречи — то, на что Гость записывается (GLOSSARY).
     Text:
       type: string
-      pattern: ^[^\u0000]*$
+      pattern: ^[^\x00]*$
       description: |-
         Текстовое поле — без нулевого символа: Postgres text его не хранит,
         поэтому такой ввод — ошибка данных (400), а не ошибка сервера.
-        (\\u0000 — эскейп самого регэкспа: в TypeSpec-строках нет \\u.)
+        (\\x00 — регэксп-эскейп нулевого символа: в TypeSpec-строках нет \\u.)
     Uuid:
       type: string
       format: uuid
