@@ -2,6 +2,7 @@ package ru.piratbolot.ai.calendar
 
 import com.jayway.jsonpath.JsonPath
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -14,6 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.context.bean.override.convention.TestBean
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import ru.piratbolot.ai.calendar.support.TestClock
 import java.time.Clock
@@ -198,6 +200,91 @@ class MeetingsApiTest {
         assertEquals("slot_off_grid", JsonPath.read(halfHourResponse.contentAsString, "$.code"))
     }
 
+    @Test
+    fun `POST creates a meeting and returns it whole`() {
+        val response =
+            postJson(
+                validBody(
+                    guest = """{"name": "  Аня  ", "email": "  anya@example.com  ", "comment": "  Первая запись  "}""",
+                ),
+            )
+        assertEquals(201, response.status)
+        assertTrue((response.contentType ?: "").startsWith("application/json"))
+        val body = response.contentAsString
+        val id: String = JsonPath.read(body, "$.id")
+        assertEquals(7, UUID.fromString(id).version())
+        assertEquals(hourTypeId.toString(), JsonPath.read(body, "$.meetingType.id"))
+        assertEquals("Разбор кода", JsonPath.read(body, "$.meetingType.name"))
+        assertEquals("2026-12-07", JsonPath.read(body, "$.date"))
+        assertEquals("14:00", JsonPath.read(body, "$.startTime"))
+        assertEquals("15:00", JsonPath.read(body, "$.endTime"))
+        assertEquals("Аня", JsonPath.read(body, "$.guest.name"))
+        assertEquals("anya@example.com", JsonPath.read(body, "$.guest.email"))
+        assertEquals("Первая запись", JsonPath.read(body, "$.guest.comment"))
+    }
+
+    @Test
+    fun `POST omits comment when the guest left it out`() {
+        // Комментарий не введён — поля comment в ответе нет (ADR-0003)
+        val response = postJson(validBody())
+        assertEquals(201, response.status)
+        val guest: Map<*, *> = JsonPath.read(response.contentAsString, "$.guest")
+        assertFalse("comment" in guest.keys)
+    }
+
+    @Test
+    fun `POST offers the start exactly now`() {
+        // ADR-0004: старт «ровно сейчас» (13:30) предлагается до конца минуты
+        val response = postJson(validBody(meetingTypeId = halfHourTypeId.toString(), startTime = "13:30"))
+        assertEquals(201, response.status)
+        assertEquals("13:30", JsonPath.read(response.contentAsString, "$.startTime"))
+        assertEquals("14:00", JsonPath.read(response.contentAsString, "$.endTime"))
+    }
+
+    @Test
+    fun `canonical lesson example - overlap is 409, adjacency is 201`() {
+        // Часы на 10:00 Europe/Moscow: создаём Встречу 10:00–11:00
+        testClock.set(Instant.parse("2026-12-07T07:00:00Z"))
+        assertEquals(201, postJson(validBody(startTime = "10:00")).status)
+
+        // 10:30–11:00 пересекается — 409 slot_conflict: конверт без errors[]
+        // и без данных о чужой Встрече (ADR-0006)
+        val conflict = postJson(validBody(meetingTypeId = halfHourTypeId.toString(), startTime = "10:30"))
+        assertEquals(409, conflict.status)
+        assertErrorEnvelope(conflict)
+        val conflictBody: Map<*, *> = JsonPath.read(conflict.contentAsString, "$")
+        assertEquals(setOf("code", "message"), conflictBody.keys.toSet())
+        assertEquals("slot_conflict", JsonPath.read(conflict.contentAsString, "$.code"))
+
+        // 11:00 примыкает — 201 (полуоткрытые интервалы, GLOSSARY)
+        assertEquals(201, postJson(validBody(startTime = "11:00")).status)
+    }
+
+    @Test
+    fun `a slot both past and conflicting is 422 slot_in_past`() {
+        // Встречи 13:30–14:00 и 14:00–14:30 подтверждены; время ушло вперёд:
+        // старт 14:00 и прошёл, и пересекается — past важнее конфликта (ADR-0006)
+        assertEquals(201, postJson(validBody(meetingTypeId = halfHourTypeId.toString(), startTime = "13:30")).status)
+        assertEquals(201, postJson(validBody(meetingTypeId = halfHourTypeId.toString(), startTime = "14:00")).status)
+
+        testClock.set(Instant.parse("2026-12-07T11:15:00Z"))
+        val response = postJson(validBody(meetingTypeId = halfHourTypeId.toString(), startTime = "14:00"))
+        assertEquals(422, response.status)
+        assertEquals("slot_in_past", JsonPath.read(response.contentAsString, "$.code"))
+    }
+
+    @Test
+    fun `created meetings are subtracted from the day's slots`() {
+        // Встреча 14:00–15:00 заняла слоты обоих типов, пересекающиеся с ней
+        assertEquals(201, postJson(validBody(startTime = "14:00")).status)
+
+        assertEquals(listOf("15:00", "16:00"), getSlots(hourTypeId))
+        assertEquals(
+            listOf("13:30", "15:00", "15:30", "16:00", "16:30"),
+            getSlots(halfHourTypeId),
+        )
+    }
+
     /** Тело запроса с Данными гостя по умолчанию (ADR-0003). */
     private fun validBody(
         meetingTypeId: String? = hourTypeId.toString(),
@@ -237,6 +324,18 @@ class MeetingsApiTest {
                 this.content = content
             }.andReturn()
             .response
+
+    /** Слоты дня — через тот же HTTP-шов: занятость вычитается из выдачи. */
+    private fun getSlots(
+        typeId: UUID,
+        date: String = "2026-12-07",
+    ): List<String> =
+        mockMvc
+            .get("/public/v1/meeting-types/$typeId/slots") { param("date", date) }
+            .andReturn()
+            .response
+            .contentAsString
+            .let { JsonPath.read(it, "$.starts") }
 
     private fun insertMeetingType(
         id: UUID,

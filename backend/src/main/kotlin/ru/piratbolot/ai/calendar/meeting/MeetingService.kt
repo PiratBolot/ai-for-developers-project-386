@@ -49,6 +49,15 @@ class MeetingService(
         val id = UuidV7.generate()
         val endMinute = toMinute(slot.startTime) + meetingType.durationMinutes
         val endTime = toHhmm(endMinute)
+        meetingRepository.insert(
+            id = id,
+            meetingTypeId = meetingType.id,
+            date = slot.date,
+            startTime = slot.startTime,
+            endTime = endTime,
+            zone = zone,
+            guest = slot.guest,
+        )
 
         return Meeting(
             id = id,
