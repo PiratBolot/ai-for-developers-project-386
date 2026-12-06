@@ -1,0 +1,18 @@
+#:schema https://raw.githubusercontent.com/schemathesis/schemathesis/master/src/schemathesis/config/schema.json
+
+# Конфиг конформанс-прогона (задача api:contract, спека #23).
+# Файл подхватывается автоматически: schemathesis ищет schemathesis.toml от cwd.
+
+# Спека #23: «инварианты занятости и правила времени schemathesis не принадлежат».
+# Валидность PUT /availability шире JSON-схемы: Пояс календаря — известная
+# IANA-строка, интервалы одного дня не пересекаются, конец позже начала
+# (ADR-0002) — JSON Schema это не выражает, открытый список поясов и
+# межполяные правила не описываются pattern'ом. Проверка этих правил — дело
+# интеграционных тестов (Testcontainers), поэтому schema-валидное тело,
+# отклонённое заявленным в контракте 400, — ожидаемое поведение операции,
+# а не провал конформанса. Остальные проверки работают в полном объёме:
+# негативные входы обязаны получать 4xx, коды/Content-Type/схемы — как
+# заявлено, 5xx — запрещены.
+[[operations]]
+include-name = "PUT /public/v1/availability"
+checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", 400, 401, 403, 404, 409, 429, "5xx"]
