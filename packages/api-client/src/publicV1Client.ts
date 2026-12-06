@@ -4,6 +4,8 @@ import {
   type PublicV1ClientOptions,
 } from "./api/publicV1ClientContext.js";
 import {
+  createMeeting,
+  CreateMeetingOptions,
   createMeetingType,
   CreateMeetingTypeOptions,
   getAvailability,
@@ -15,7 +17,11 @@ import {
   replaceAvailability,
   ReplaceAvailabilityOptions,
 } from "./api/publicV1ClientOperations.js";
-import { Availability, CreateMeetingTypeRequest } from "./models/models.js";
+import {
+  Availability,
+  CreateMeetingRequest,
+  CreateMeetingTypeRequest,
+} from "./models/models.js";
 
 export class PublicV1Client {
   #context: PublicV1ClientContext
@@ -79,5 +85,21 @@ export class PublicV1Client {
     options?: ReplaceAvailabilityOptions,
   ) {
     return replaceAvailability(this.#context, body, options);
+  };
+  /**
+   * Подтверждение Записи Гостем: создание Встречи (GLOSSARY, ADR-0005,
+   * ADR-0006). Конвейер проверок фиксирован: 400 — ошибки данных, 404 —
+   * неизвестный Тип встречи, 422 — перевалидация Слота по актуальному «сейчас»,
+   * Окну записи и сетке Доступности (ADR-0004), 409 — Конфликт занятости;
+   * примыкание допустимо, пересечение ловит exclusion-констрейнт.
+   *
+   * @param {CreateMeetingRequest} body
+   * @param {CreateMeetingOptions} [options]
+   */
+  async createMeeting(
+    body: CreateMeetingRequest,
+    options?: CreateMeetingOptions,
+  ) {
+    return createMeeting(this.#context, body, options);
   }
 }

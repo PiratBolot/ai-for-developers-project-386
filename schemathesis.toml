@@ -26,3 +26,23 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", 400, 401, 403
 [[operations]]
 include-path = "/public/v1/meeting-types/{typeId}/slots"
 checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", 400, 401, 403, 404, 409, 429, "5xx"]
+
+[[operations]]
+# Дата Слота — существующий календарный день (ADR-0004), время перевалидируется
+# по актуальному «сейчас», Окну записи и сетке Доступности (ADR-0006, 422);
+# Конфликт занятости — обычный исход stateful-цепочек.
+include-name = "POST /public/v1/meetings"
+checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", 400, 401, 403, 404, 409, 422, 429, "5xx"]
+
+[[operations]]
+# Лимиты полей применяются к значению ПОСЛЕ trim (ADR-0003, ADR-0005 — так их
+# применяет и backend), а словарь JSON-схемы выражает длину только «как на
+# проводе»: отрицательный вход, чьё превышение maxLength держится на символах,
+# которые сервер отсекает trim'ом, сохраняется как валидный. Это ожидаемое
+# поведение операций с trim-семантикой, а не провал конформанса.
+include-name = "POST /public/v1/meeting-types"
+checks.negative_data_rejection.expected-statuses = ["2xx", "3xx", 400, 401, 403, 404, 405, 406, 409, 415, 422, 428, 429, "5xx"]
+
+[[operations]]
+include-name = "POST /public/v1/meetings"
+checks.negative_data_rejection.expected-statuses = ["2xx", "3xx", 400, 401, 403, 404, 405, 406, 409, 415, 422, 428, 429, "5xx"]

@@ -1,16 +1,131 @@
 package ru.piratbolot.ai.calendar.meeting
 
+import org.springframework.dao.DataAccessException
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
+import ru.piratbolot.ai.calendar.api.SlotConflictException
+import java.sql.SQLException
+import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.UUID
+
+/** Нарушение exclusion-констрейнта: пересечение диапазонов (Postgres). */
+private const val EXCLUSION_SQLSTATE = "23P01"
+
+/** Проигравший взаимное ожидание двух вставок — прерван детектором дедлоков. */
+private const val DEADLOCK_SQLSTATE = "40P01"
 
 /**
- * Хранилище Встреч (GLOSSARY). Таблицы Встреч ещё нет — она появится вместе с
- * подтверждением Записи (тикет #28); до тех пор занятых интервалов не бывает,
- * и Слоты вычисляются только из Доступности. Сигнатура уже вычитает интервалы
- * Встреч даты — чистое ядро SlotCalculator готово к их появлению.
+ * Хранилище Встреч (GLOSSARY, ADR-0006): наивные date/start_time/end_time —
+ * ровно то, что выбрал Гость и что уходит на провод («24:00» — допустимый
+ * конец), мгновения starts_at/ends_at — вычисленные сервером через Пояс
+ * календаря; обе пары пишутся одним INSERT. «Не более одной Встречи в момент»
+ * проверяет exclusion-констрейнт БД.
  */
 @Component
-class MeetingRepository {
-    /** Интервалы существующих Встреч даты в Поясе календаря. */
-    fun findIntervalsByDate(date: LocalDate): List<BusyInterval> = emptyList()
+class MeetingRepository(
+    private val jdbcClient: JdbcClient,
+) {
+    /** Интервалы существующих Встреч даты — занятость при вычислении Слотов. */
+    fun findIntervalsByDate(date: LocalDate): List<BusyInterval> =
+        jdbcClient
+            .sql("SELECT start_time, end_time FROM meeting WHERE date = :date")
+            .param("date", date)
+            .query { rs, _ ->
+                BusyInterval(
+                    startMinute = toMinute(rs.getString("start_time")),
+                    endMinute = toMinute(rs.getString("end_time")),
+                )
+            }.list()
+
+    /**
+     * Вставка Встречи: мгновения вычисляются в момент записи через Пояс
+     * календаря (ADR-0006). Нарушение exclusion-констрейнта — Конфликт
+     * занятости 409: гонка двух одновременных POST даёт ровно один 201.
+     */
+    fun insert(
+        id: UUID,
+        meetingTypeId: UUID,
+        date: LocalDate,
+        startTime: String,
+        endTime: String,
+        zone: ZoneId,
+        guest: Guest,
+    ) {
+        try {
+            jdbcClient
+                .sql(
+                    """
+                    INSERT INTO meeting
+                      (id, meeting_type_id, date, start_time, end_time,
+                       starts_at, ends_at, guest_name, guest_email, guest_comment)
+                    VALUES
+                      (:id, :meeting_type_id, :date, :start_time, :end_time,
+                       :starts_at, :ends_at, :guest_name, :guest_email, :guest_comment)
+                    """.trimIndent(),
+                ).param("id", id)
+                .param("meeting_type_id", meetingTypeId)
+                .param("date", date)
+                .param("start_time", startTime)
+                .param("end_time", endTime)
+                .param("starts_at", toOffsetDateTime(instantOf(date, toMinute(startTime), zone)))
+                .param("ends_at", toOffsetDateTime(instantOf(date, toMinute(endTime), zone)))
+                .param("guest_name", guest.name)
+                .param("guest_email", guest.email)
+                .param("guest_comment", guest.comment)
+                .update()
+        } catch (exception: DataAccessException) {
+            if (isInsertRaceLoss(exception)) {
+                throw SlotConflictException()
+            }
+            throw exception
+        }
+    }
+
+    /**
+     * Проигравший гонку вставок (ADR-0006): либо его диапазон уже занят
+     * зафиксированной Встречей (нарушение exclusion-констрейнта, 23P01), либо
+     * обе вставки пересекаются и взаимно ждали — Postgres прерывает одну из них
+     * как дедлок (40P01), Встреча-победительница уже заняла Слот.
+     */
+    private fun isInsertRaceLoss(exception: DataAccessException): Boolean {
+        var cause: Throwable? = exception
+        while (cause != null) {
+            if (cause is SQLException && cause.sqlState in setOf(EXCLUSION_SQLSTATE, DEADLOCK_SQLSTATE)) {
+                return true
+            }
+            cause = cause.cause
+        }
+        return false
+    }
+
+    /**
+     * Мгновение наивного времени в Поясе календаря (ADR-0004): неоднозначное
+     * время «повторённого» часа — раннее вхождение; несуществующее (разрыв
+     * DST) — офсет до разрыва, определённое java.time поведение.
+     */
+    private fun instantOf(
+        date: LocalDate,
+        minuteOfDay: Int,
+        zone: ZoneId,
+    ): Instant {
+        val local = date.atStartOfDay().plusMinutes(minuteOfDay.toLong())
+        val offsets = zone.rules.getValidOffsets(local)
+        val offset = if (offsets.isEmpty()) zone.rules.getOffset(local) else offsets.first()
+        return local.toInstant(offset)
+    }
+
+    /** timestamptz уходит в Postgres как OffsetDateTime. */
+    private fun toOffsetDateTime(instant: Instant): OffsetDateTime = OffsetDateTime.ofInstant(instant, ZoneOffset.UTC)
+
+    /** «HH:MM» → минуты от полуночи; «24:00» → 1440. */
+    private fun toMinute(hhmm: String): Int {
+        if (hhmm == "24:00") {
+            return 24 * 60
+        }
+        return hhmm.substring(0, 2).toInt() * 60 + hhmm.substring(3, 5).toInt()
+    }
 }

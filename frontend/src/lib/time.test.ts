@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, bookingWindow, dayChipParts, todayInZone, timeZoneLabel } from "./time";
+import {
+  addDays,
+  bookingWindow,
+  dayChipParts,
+  formatDateLong,
+  todayInZone,
+  timeZoneLabel,
+} from "./time";
 
 // 2026-12-07T10:00Z — понедельник, 13:00 по Europe/Moscow
 const NOW = Date.UTC(2026, 11, 7, 10, 0);
@@ -43,5 +50,12 @@ describe("timeZoneLabel", () => {
 describe("dayChipParts", () => {
   it("splits a date into weekday, day and month chip labels", () => {
     expect(dayChipParts("2026-12-07")).toEqual({ weekday: "пн", day: "7", month: "дек." });
+  });
+});
+
+describe("formatDateLong", () => {
+  it("formats a date as a long weekday-day-month label", () => {
+    expect(formatDateLong("2026-12-07")).toBe("понедельник, 7 декабря");
+    expect(formatDateLong("2026-12-13")).toBe("воскресенье, 13 декабря");
   });
 });

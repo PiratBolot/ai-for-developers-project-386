@@ -39,6 +39,50 @@ export function validateMeetingTypeInput(input: CreateMeetingTypeInput): FieldEr
   return errors;
 }
 
+/** Прагматичный шаблон почты (ADR-0003): один «@», домен с точкой, без пробелов. */
+export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Запрос подтверждения Записи (ADR-0005, ADR-0006). */
+export type CreateMeetingInput = {
+  meetingTypeId: string;
+  date: string;
+  startTime: string;
+  guest: { name: string; email: string; comment?: string };
+};
+
+/**
+ * Правила Данных гостя (ADR-0003) — зеркало серверных правил: экран сообщает
+ * об ошибке до полёта запроса. Комментарий опционален: пустой после trim не
+ * отправляется вовсе (прототип #21), слишком длинный — ошибка.
+ */
+export function validateGuestInput(values: {
+  name: string;
+  email: string;
+  comment: string;
+}): FieldError[] {
+  const errors: FieldError[] = [];
+  const name = values.name.trim();
+  if (name.length === 0) {
+    errors.push({ field: "guest.name", code: "empty", message: "Введите имя" });
+  } else if (name.length > 100) {
+    errors.push({ field: "guest.name", code: "too_long", message: "Имя — максимум 100 символов" });
+  }
+  const email = values.email.trim();
+  if (email.length === 0) {
+    errors.push({ field: "guest.email", code: "empty", message: "Введите почту" });
+  } else if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+    errors.push({ field: "guest.email", code: "invalid", message: "Похоже, в почте опечатка" });
+  }
+  if (values.comment.trim().length > 500) {
+    errors.push({
+      field: "guest.comment",
+      code: "too_long",
+      message: "Комментарий — максимум 500 символов",
+    });
+  }
+  return errors;
+}
+
 /** errors[] из конверта → запись «поле → текст» для инлайн-отображения. */
 export function fieldErrorsToRecord<K extends string>(
   errors: FieldError[],

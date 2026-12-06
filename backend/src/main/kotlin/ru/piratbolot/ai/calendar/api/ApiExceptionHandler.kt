@@ -1,6 +1,7 @@
 package ru.piratbolot.ai.calendar.api
 
 import org.apache.tomcat.util.http.InvalidParameterException
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -33,6 +34,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException
  */
 @RestControllerAdvice
 class ApiExceptionHandler : ResponseEntityExceptionHandler() {
+    private val logger = LoggerFactory.getLogger(ApiExceptionHandler::class.java)
+
     @ExceptionHandler(InvalidRequestException::class)
     fun handleInvalidRequest(exception: InvalidRequestException): ResponseEntity<ApiErrorResponse> =
         ResponseEntity
@@ -52,6 +55,20 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
             .status(HttpStatus.NOT_FOUND)
             .body(ApiErrorResponse(exception.code, exception.message ?: ""))
 
+    /** Перевалидация Слота на POST — 422 по конверту (ADR-0004, ADR-0005). */
+    @ExceptionHandler(SlotRevalidationException::class)
+    fun handleSlotRevalidation(exception: SlotRevalidationException): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity
+            .status(HttpStatus.UNPROCESSABLE_ENTITY)
+            .body(ApiErrorResponse(exception.code, exception.message ?: ""))
+
+    /** Конфликт занятости — 409 slot_conflict без errors[] (ADR-0006). */
+    @ExceptionHandler(SlotConflictException::class)
+    fun handleSlotConflict(exception: SlotConflictException): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity
+            .status(HttpStatus.CONFLICT)
+            .body(ApiErrorResponse("slot_conflict", exception.message ?: ""))
+
     /** multipart без boundary и прочий нечитаемый multipart — тот же 415, что у иного чужого Content-Type. */
     @ExceptionHandler(MultipartException::class)
     fun handleMultipart(): ResponseEntity<ApiErrorResponse> =
@@ -70,10 +87,12 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
             .body(ApiErrorResponse("bad_request", "Строка запроса задана неверно"))
 
     @ExceptionHandler(Exception::class)
-    fun handleUnexpected(): ResponseEntity<ApiErrorResponse> =
-        ResponseEntity
+    fun handleUnexpected(exception: Exception): ResponseEntity<ApiErrorResponse> {
+        logger.error("Неожиданная ошибка сервиса", exception)
+        return ResponseEntity
             .internalServerError()
             .body(ApiErrorResponse("internal_error", "Внутренняя ошибка сервиса"))
+    }
 
     override fun handleExceptionInternal(
         exception: Exception,

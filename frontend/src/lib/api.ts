@@ -4,11 +4,17 @@
 import {
   PublicV1Client,
   type Availability,
+  type Meeting,
   type MeetingType,
   type SlotsResponse,
 } from "@call-calendar/api-client";
 
-import type { AvailabilityInput, CreateMeetingTypeInput, FieldError } from "@/lib/validation";
+import type {
+  AvailabilityInput,
+  CreateMeetingInput,
+  CreateMeetingTypeInput,
+  FieldError,
+} from "@/lib/validation";
 
 /** Тип встречи — DTO контракта (ADR-0005). */
 export type MeetingTypeDto = MeetingType;
@@ -18,6 +24,9 @@ export type AvailabilityDto = Availability;
 
 /** Слоты дня — DTO контракта (ADR-0005). */
 export type SlotsDto = SlotsResponse;
+
+/** Встреча — DTO контракта (ADR-0005, ADR-0006). */
+export type MeetingDto = Meeting;
 
 /** Ошибка API с телом-конвертом: статус + { code, message, errors? }. */
 export class ApiError extends Error {
@@ -36,6 +45,23 @@ export class ApiError extends Error {
 
 // Dev — vite-прокси `/api`; в деплое фронт и API на одном домене.
 const client = new PublicV1Client("/api/calendar", { endpoint: "/api/calendar" });
+
+/** 422 — перевалидация времени на POST (ADR-0004, ADR-0006). */
+const REVALIDATION_CODES = new Set(["slot_in_past", "slot_outside_window", "slot_off_grid"]);
+
+/** Статус ошибки POST /meetings восстанавливается по коду конверта. */
+function meetingErrorStatus(code: string): number {
+  if (code === "meeting_type_not_found") {
+    return 404;
+  }
+  if (REVALIDATION_CODES.has(code)) {
+    return 422;
+  }
+  if (code === "slot_conflict") {
+    return 409;
+  }
+  return 400;
+}
 
 /** Список Типов встреч, отсортированный по названию (сортирует сервер). */
 export async function listMeetingTypes(): Promise<MeetingTypeDto[]> {
@@ -79,4 +105,15 @@ export async function listSlots(typeId: string, date: string): Promise<SlotsDto>
     result.code,
     result.message,
   );
+}
+
+/** Подтверждение Записи: 201 — полная Встреча (ADR-0005, ADR-0006).
+ *  400 — ошибки Данных гостя, 404 — неизвестный Тип встречи, 422 —
+ *  перевалидация времени, 409 — Конфликт занятости. */
+export async function createMeeting(input: CreateMeetingInput): Promise<MeetingDto> {
+  const result = await client.createMeeting(input);
+  if ("code" in result) {
+    throw new ApiError(meetingErrorStatus(result.code), result.code, result.message, result.errors);
+  }
+  return result;
 }
