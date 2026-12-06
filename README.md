@@ -76,6 +76,16 @@ hk install --global --mise
 
 Версии инструментов: `mise.toml`.
 
+## Релизы
+
+Версиями и нотсами управляет [release-please](https://github.com/googleapis/release-please): конфиг — `release-please-config.json`, актуальные версии — `.release-please-manifest.json`, workflow — `.github/workflows/release-please.yml`. Формат коммитов обеспечивает существующий commit-msg конвейер (Conventional Commits), дублирования проверок нет.
+
+- Пуш в `main` → release-please открывает/обновляет один релизный PR: заметки (`CHANGELOG.md`) и версии для `backend` (release-type `maven`), `@call-calendar/api-client` и `@call-calendar/web`.
+- Релиз «по кнопке»: релизный PR мёржится вручную; после мёржа release-please ставит теги `backend-v…`, `api-client-v…`, `frontend-v…` и GitHub-релизы.
+- Для backend после релиза отдельным PR поднимается следующая `X.Y.Z-SNAPSHOT` — стандартный Maven-цикл.
+- Релизы возможны только при зелёном полном прогоне: CI (`mise run check`, включая `api:contract` и `e2e`) запускается на пуш в любую ветку — в том числе на ветку релизного PR и на итоговый мёрж в `main`. Чтобы мёрж блокировался до зелёного прогона, включите branch protection на `main` с обязательной проверкой job'а `check`.
+- Чтобы CI запускался на релизных PR (их ветки пушит бот), задайте секрет `RELEASE_PLEASE_TOKEN` (PAT с правами на PR/теги): workflow использует его, а без него — `GITHUB_TOKEN`, пуш которого workflow'ы не запускает (ограничение GitHub).
+
 ## Локальный запуск
 
 ```bash

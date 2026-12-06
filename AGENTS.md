@@ -6,6 +6,7 @@
 - `backend/` — Spring Boot 4.2, Kotlin, Java 25, Maven; Spring Data JDBC, Liquibase, Testcontainers.
 - `frontend/` — Vite + React + TypeScript (`@call-calendar/web`); dev-прокси `/api`.
 - pnpm workspace: `api`, `packages/*`, `frontend`; `backend/` в workspace не входит.
+- Релизы: release-please (`release-please-config.json` + `.release-please-manifest.json` + `.github/workflows/release-please.yml`); релизный PR мёржится вручную.
 - Схема БД: changeset в `backend/src/main/resources/db/changelog/changes/`, подключить в `db.changelog-master.yaml`.
 - URL: `/api/calendar/public/v1/...`.
 - Версии Java/Node/pnpm и линтеров CI — только `mise.toml` (в Actions то же через `mise-action`).
