@@ -1,18 +1,31 @@
 package ru.piratbolot.ai.calendar.api
 
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.HttpMediaTypeNotAcceptableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
+import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.WebRequest
+import org.springframework.web.multipart.MultipartException
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
 import org.springframework.web.servlet.resource.NoResourceFoundException
 
 /**
  * Единый обработчик ошибок (ADR-0005): любой ответ с ошибкой уходит клиенту
  * одним конвертом { code, message, errors? } поверх application/json.
+ *
+ * Наследует ResponseEntityExceptionHandler: у исключений фреймворка остаются их
+ * стандартные коды (405 — не тот метод, 406 — неподдающийся Accept, 415 — не тот
+ * Content-Type, 404 — нет ресурса), но телом вместо пустоты или ProblemDetail
+ * становится конверт. Слепой catch-all на всё превращал бы эти ситуации в 5xx.
  */
 @RestControllerAdvice
-class ApiExceptionHandler {
+class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     @ExceptionHandler(InvalidRequestException::class)
     fun handleInvalidRequest(exception: InvalidRequestException): ResponseEntity<ApiErrorResponse> =
         ResponseEntity
@@ -25,21 +38,49 @@ class ApiExceptionHandler {
                 ),
             )
 
-    @ExceptionHandler(HttpMessageNotReadableException::class)
-    fun handleUnreadableBody(): ResponseEntity<ApiErrorResponse> =
-        ResponseEntity
-            .badRequest()
-            .body(ApiErrorResponse("malformed_json", "Тело запроса — некорректный JSON"))
-
-    @ExceptionHandler(NoResourceFoundException::class)
-    fun handleNoResource(): ResponseEntity<ApiErrorResponse> =
-        ResponseEntity
-            .status(HttpStatus.NOT_FOUND)
-            .body(ApiErrorResponse("not_found", "Ресурс не найден"))
-
     @ExceptionHandler(Exception::class)
     fun handleUnexpected(): ResponseEntity<ApiErrorResponse> =
         ResponseEntity
             .internalServerError()
             .body(ApiErrorResponse("internal_error", "Внутренняя ошибка сервиса"))
+
+    /** multipart без boundary и прочий нечитаемый multipart — тот же 415, что у иного чужого Content-Type. */
+    @ExceptionHandler(MultipartException::class)
+    fun handleMultipart(): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity
+            .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+            .body(ApiErrorResponse("unsupported_media_type", "Content-Type запроса не поддерживается"))
+
+    override fun handleExceptionInternal(
+        exception: Exception,
+        body: Any?,
+        headers: HttpHeaders,
+        statusCode: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any> {
+        val error: ApiErrorResponse = ApiErrorResponse(code(exception), message(exception))
+        return ResponseEntity.status(statusCode).headers(headers).body(error)
+    }
+
+    /** Машинный код конверта для исключений фреймворка (ADR-0005). */
+    private fun code(exception: Exception): String =
+        when (exception) {
+            is HttpMessageNotReadableException -> "malformed_json"
+            is HttpRequestMethodNotSupportedException -> "method_not_allowed"
+            is HttpMediaTypeNotAcceptableException -> "not_acceptable"
+            is HttpMediaTypeNotSupportedException -> "unsupported_media_type"
+            is NoResourceFoundException -> "not_found"
+            else -> "bad_request"
+        }
+
+    /** Человекочитаемое сообщение конверта для исключений фреймворка. */
+    private fun message(exception: Exception): String =
+        when (exception) {
+            is HttpMessageNotReadableException -> "Тело запроса — некорректный JSON"
+            is HttpRequestMethodNotSupportedException -> "Метод не поддерживается для этого ресурса"
+            is HttpMediaTypeNotAcceptableException -> "Сервер не может отдать ответ в запрошенном формате"
+            is HttpMediaTypeNotSupportedException -> "Content-Type запроса не поддерживается"
+            is NoResourceFoundException -> "Ресурс не найден"
+            else -> "Запрос задан неверно"
+        }
 }

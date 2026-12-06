@@ -12,6 +12,14 @@ namespace Calendar;
 @format("uuid")
 scalar Uuid extends string;
 
+/**
+ * Текстовое поле — без нулевого символа: Postgres text его не хранит,
+ * поэтому такой ввод — ошибка данных (400), а не ошибка сервера.
+ * (\\u0000 — эскейп самого регэкспа: в TypeSpec-строках нет \\u.)
+ */
+@pattern("^[^\\u0000]*$")
+scalar Text extends string;
+
 /** Тип встречи — то, на что Гость записывается (GLOSSARY). */
 model MeetingType {
   /** Идентификатор; генерирует сервер — UUIDv7 */
@@ -20,12 +28,12 @@ model MeetingType {
   /** Название; непустое после trim, максимум 100 символов */
   @minLength(1)
   @maxLength(100)
-  name: string;
+  name: Text;
 
   /** Описание; непустое после trim, максимум 500 символов */
   @minLength(1)
   @maxLength(500)
-  description: string;
+  description: Text;
 
   /** Длительность в минутах, от 5 до 1440; задаёт Шаг стартов Слотов */
   @minValue(5)
@@ -38,12 +46,12 @@ model CreateMeetingTypeRequest {
   /** Название; непустое после trim, максимум 100 символов */
   @minLength(1)
   @maxLength(100)
-  name: string;
+  name: Text;
 
   /** Описание; непустое после trim, максимум 500 символов */
   @minLength(1)
   @maxLength(500)
-  description: string;
+  description: Text;
 
   /** Длительность в минутах, целое от 5 до 1440 */
   @minValue(5)
