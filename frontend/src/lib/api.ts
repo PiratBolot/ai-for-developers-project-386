@@ -1,7 +1,12 @@
 // Шов экранов и сгенерированного SDK (@call-calendar/api-client).
 // Ошибки — единый конверт { code, message, errors? } (ADR-0005).
 
-import { PublicV1Client, type Availability, type MeetingType } from "@call-calendar/api-client";
+import {
+  PublicV1Client,
+  type Availability,
+  type MeetingType,
+  type SlotsResponse,
+} from "@call-calendar/api-client";
 
 import type { AvailabilityInput, CreateMeetingTypeInput, FieldError } from "@/lib/validation";
 
@@ -10,6 +15,9 @@ export type MeetingTypeDto = MeetingType;
 
 /** Доступность — DTO контракта (ADR-0002). */
 export type AvailabilityDto = Availability;
+
+/** Слоты дня — DTO контракта (ADR-0005). */
+export type SlotsDto = SlotsResponse;
 
 /** Ошибка API с телом-конвертом: статус + { code, message, errors? }. */
 export class ApiError extends Error {
@@ -55,4 +63,20 @@ export async function putAvailability(input: AvailabilityInput): Promise<Availab
     throw new ApiError(400, result.code, result.message, result.errors);
   }
   return result;
+}
+
+/** Слоты дня для Типа встречи (GLOSSARY): Доступность минус Встречи минус
+ *  прошедшие старты; вне Окна записи — пустой starts (ADR-0001, ADR-0004). */
+export async function listSlots(typeId: string, date: string): Promise<SlotsDto> {
+  const result = await client.listSlots(typeId, date);
+  if ("starts" in result) {
+    return result;
+  }
+  // 404 — неизвестный Тип встречи, 400 — кривая дата (ADR-0005);
+  // сгенерированный клиент не отдаёт статус — восстанавливаем по коду конверта.
+  throw new ApiError(
+    result.code === "meeting_type_not_found" ? 404 : 400,
+    result.code,
+    result.message,
+  );
 }
