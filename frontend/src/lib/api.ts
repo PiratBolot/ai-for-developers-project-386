@@ -117,3 +117,10 @@ export async function createMeeting(input: CreateMeetingInput): Promise<MeetingD
   }
   return result;
 }
+
+/** Предстоящие встречи (GLOSSARY): будущие Встречи всех Типов одним списком
+ *  по времени старта; время «как записано» (ADR-0005, ADR-0007). Сортирует
+ *  сервер, ошибок кроме стандартных нет. */
+export async function listMeetings(): Promise<MeetingDto[]> {
+  return client.listMeetings();
+}

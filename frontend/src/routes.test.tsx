@@ -1,10 +1,22 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 
 import { RootRoutes } from "./routes";
 
-const stubRoutes = [{ path: "/owner/meetings", title: "Предстоящие встречи" }];
+// /owner/meetings — реальный экран Предстоящих встреч (с #29), не заглушка:
+// данные для списка и метки Пояса приходят из api-шва. Фабрика покрывает
+// весь шов: на /book монтируется BookPage с его операциями.
+vi.mock("@/lib/api", () => ({
+  ApiError: class MockApiError extends Error {},
+  listMeetingTypes: vi.fn().mockResolvedValue([]),
+  createMeetingType: vi.fn(),
+  getAvailability: vi.fn().mockResolvedValue({ timezone: "Europe/Moscow" }),
+  putAvailability: vi.fn(),
+  listSlots: vi.fn().mockResolvedValue({ date: "", timezone: "Europe/Moscow", starts: [] }),
+  createMeeting: vi.fn(),
+  listMeetings: vi.fn().mockResolvedValue([]),
+}));
 
 const navLabels = ["Главная", "Записаться", "Типы встреч", "Доступность", "Предстоящие встречи"];
 
@@ -19,10 +31,10 @@ function renderAt(path: string) {
 describe("RootRoutes", () => {
   afterEach(() => cleanup());
 
-  it.each(stubRoutes)("renders stub at $path", ({ path, title }) => {
-    renderAt(path);
-    expect(screen.getByRole("heading", { name: title })).toBeTruthy();
-    expect(screen.getByText(/раздел в разработке/i)).toBeTruthy();
+  it("renders the upcoming meetings screen at /owner/meetings", async () => {
+    renderAt("/owner/meetings");
+    expect(screen.getByRole("heading", { name: "Предстоящие встречи" })).toBeTruthy();
+    expect(await screen.findByText(/Предстоящих Встреч нет/)).toBeTruthy();
   });
 
   it("renders 404 page for unknown paths", () => {

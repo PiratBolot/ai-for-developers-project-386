@@ -1,23 +1,33 @@
 // Экран «Доступность» по прототипу #22: один атомарный черновик недели
 // (семь дней + Пояс календарь) и одна кнопка «Сохранить Доступность» (ADR-0002).
 // Данные предзаполнены seed'ом (Пн–Пт 09:00–17:00, Europe/Moscow) — их отдаёт
-// сервер. Пересечения и недопустимые границы — инлайн-ошибки.
+// сервер. Пересечения и недопустимые границы — инлайн-ошибки. Со списком Встреч
+// (появился в #29) — живые предупреждения о судьбе существующих Встреч
+// (ADR-0007): число Встреч вне новой недели и последствия смены Пояса.
 
 import { useEffect, useState } from "react";
 
-import { getAvailability, type AvailabilityDto } from "@/lib/api";
+import { getAvailability, listMeetings, type AvailabilityDto, type MeetingDto } from "@/lib/api";
 import { WeekEditor } from "@/components/owner/WeekEditor";
 
 type AvailabilityState = { status: "loading" } | { status: "ready"; availability: AvailabilityDto };
 
 export function AvailabilityPage() {
   const [state, setState] = useState<AvailabilityState>({ status: "loading" });
+  const [meetings, setMeetings] = useState<MeetingDto[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     getAvailability().then((availability) => {
       if (!cancelled) {
         setState({ status: "ready", availability });
+      }
+    });
+    // Список Встреч — источник предупреждений (ADR-0007); сервер отдаёт только
+    // будущие. Ошибка его загрузки редактор не блокирует.
+    listMeetings().then((upcoming) => {
+      if (!cancelled) {
+        setMeetings(upcoming);
       }
     });
     return () => {
@@ -42,7 +52,7 @@ export function AvailabilityPage() {
           ))}
         </div>
       ) : (
-        <WeekEditor initial={state.availability} />
+        <WeekEditor initial={state.availability} meetings={meetings} />
       )}
     </section>
   );
