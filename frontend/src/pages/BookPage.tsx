@@ -15,7 +15,7 @@ import {
   type MeetingTypeDto,
 } from "@/lib/api";
 import { bookingWindow, timeZoneLabel } from "@/lib/time";
-import { validateGuestInput, type FieldError } from "@/lib/validation";
+import { fieldErrorsToRecord, validateGuestInput } from "@/lib/validation";
 import { DayStrip, type DayStripDay } from "@/components/book/DayStrip";
 import {
   GuestForm,
@@ -28,17 +28,6 @@ import { SlotPicker, type SlotAlertKind } from "@/components/book/SlotPicker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 type TypesState = { status: "loading" } | { status: "ready"; types: MeetingTypeDto[] };
-
-/** Ошибки полей из конверта 400 → инлайн у полей формы. */
-function errorsFromApi(errors: FieldError[]): GuestFieldErrors {
-  const mapped: GuestFieldErrors = {};
-  for (const error of errors) {
-    if (error.field.startsWith("guest.")) {
-      mapped[error.field.slice("guest.".length) as keyof GuestFieldErrors] = error.message;
-    }
-  }
-  return mapped;
-}
 
 export function BookPage() {
   const [typesState, setTypesState] = useState<TypesState>({ status: "loading" });
@@ -159,7 +148,7 @@ export function BookPage() {
     // Зеркало правил ADR-0003 — об ошибке сообщаем до полёта запроса
     const errors = validateGuestInput(guestValues);
     if (errors.length > 0) {
-      setFieldErrors(errorsFromApi(errors));
+      setFieldErrors(fieldErrorsToRecord<keyof GuestFieldErrors>(errors, "guest."));
       return;
     }
     const comment = guestValues.comment.trim();
@@ -191,7 +180,7 @@ export function BookPage() {
         setSlotsByDate((prev) => ({ ...prev, [response.date]: response.starts }));
         slotZoneRef.current?.focus();
       } else if (error.status === 400 && error.errors !== undefined) {
-        setFieldErrors(errorsFromApi(error.errors));
+        setFieldErrors(fieldErrorsToRecord<keyof GuestFieldErrors>(error.errors, "guest."));
       }
     } finally {
       setSubmitting(false);

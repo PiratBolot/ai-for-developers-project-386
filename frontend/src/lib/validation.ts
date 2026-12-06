@@ -1,6 +1,8 @@
 // Чистые правила валидации контракта (ADR-0005) — один источник для
 // инлайн-проверки на экране и зеркала серверных правил.
 
+import { hhmmToMinutes } from "@/lib/time";
+
 export type FieldError = { field: string; code: string; message: string };
 
 export type CreateMeetingTypeInput = {
@@ -83,13 +85,23 @@ export function validateGuestInput(values: {
   return errors;
 }
 
-/** errors[] из конверта → запись «поле → текст» для инлайн-отображения. */
+/**
+ * errors[] из конверта → запись «поле → текст» для инлайн-отображения.
+ * Без [stripPrefix] берутся все ошибки с полным именем поля; с ним — только
+ * поля под префиксом (например «guest.»), и он отрезается: конверт адресует
+ * вложенные поля целиком, а форме нужны её собственные имена.
+ */
 export function fieldErrorsToRecord<K extends string>(
   errors: FieldError[],
+  stripPrefix?: string,
 ): Partial<Record<K, string>> {
   const record: Partial<Record<K, string>> = {};
   for (const error of errors) {
-    record[error.field as K] = error.message;
+    if (stripPrefix !== undefined && !error.field.startsWith(stripPrefix)) {
+      continue;
+    }
+    const field = stripPrefix === undefined ? error.field : error.field.slice(stripPrefix.length);
+    record[field as K] = error.message;
   }
   return record;
 }
@@ -122,11 +134,6 @@ export type AvailabilityInput = { timezone: string } & Record<WeekdayKey, Interv
 
 const START_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const END_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
-
-function hhmmToMinutes(value: string): number {
-  const [hours, minutes] = value.split(":").map(Number);
-  return hours * 60 + minutes;
-}
 
 function isValidTimeZone(zone: string): boolean {
   try {
