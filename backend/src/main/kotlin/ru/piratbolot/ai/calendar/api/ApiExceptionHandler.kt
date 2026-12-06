@@ -40,6 +40,20 @@ class ApiExceptionHandler {
             .status(HttpStatus.NOT_FOUND)
             .body(ApiErrorResponse(exception.code, exception.message ?: ""))
 
+    /** Перевалидация Слота на POST — 422 по конверту (ADR-0004, ADR-0005). */
+    @ExceptionHandler(SlotRevalidationException::class)
+    fun handleSlotRevalidation(exception: SlotRevalidationException): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity
+            .status(HttpStatus.UNPROCESSABLE_ENTITY)
+            .body(ApiErrorResponse(exception.code, exception.message ?: ""))
+
+    /** Конфликт занятости — 409 slot_conflict без errors[] (ADR-0006). */
+    @ExceptionHandler(SlotConflictException::class)
+    fun handleSlotConflict(exception: SlotConflictException): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity
+            .status(HttpStatus.CONFLICT)
+            .body(ApiErrorResponse("slot_conflict", exception.message ?: ""))
+
     /** Кривое значение параметра пути или запроса — ошибка данных 400 (ADR-0005). */
     @ExceptionHandler(MethodArgumentTypeMismatchException::class)
     fun handleTypeMismatch(exception: MethodArgumentTypeMismatchException): ResponseEntity<ApiErrorResponse> =

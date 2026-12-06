@@ -58,11 +58,36 @@ object SlotCalculator {
     }
 
     /**
+     * Сетка стартов дня (ADR-0001, ADR-0006): замощение окон Доступности Шагом
+     * стартов, слот целиком в интервале, — без учёта занятости и «сейчас».
+     * Используется и при перевалидации slot_off_grid на POST; несуществующие в
+     * Поясе календаря локальные времена (разрыв DST) сетки не бывают (ADR-0004).
+     */
+    fun gridStarts(
+        date: LocalDate,
+        intervals: List<AvailabilityInterval>,
+        durationMinutes: Int,
+        zone: ZoneId,
+    ): List<String> {
+        val starts = mutableListOf<String>()
+        for (window in windowsOf(intervals)) {
+            var start = window.first
+            while (start + durationMinutes <= window.second) {
+                if (startInstant(date, start, zone) != null) {
+                    starts.add(toHhmm(start))
+                }
+                start += durationMinutes
+            }
+        }
+        return starts
+    }
+
+    /**
      * Мгновение старта в Поясе календаря (ADR-0004): несуществующее локальное
      * время после «прыжка вперёд» — null, старт не предлагается; неоднозначное
      * время «повторённого» часа — раннее вхождение (первый валидный офсет).
      */
-    private fun startInstant(
+    fun startInstant(
         date: LocalDate,
         startMinute: Int,
         zone: ZoneId,
