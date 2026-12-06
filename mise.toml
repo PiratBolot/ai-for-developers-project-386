@@ -67,6 +67,9 @@ run = "pnpm api:drift"
 
 [tasks."api:contract"]
 description = "Конформанс контракта: schemathesis против живого backend (нужен Docker)"
+# mise гонит check параллельно: прогон поднимает ещё один Maven (spring-boot:run),
+# а два Maven не должны делить ~/.m2 — ставим его после backend:verify.
+depends = ["backend:verify"]
 run = "node scripts/api-contract.mjs"
 
 [tasks."api:generate"]
