@@ -23,6 +23,15 @@ class MeetingTypeRepository(
             ).query(::mapRow)
             .list()
 
+    /** Тип по id; null, если Типа встречи с таким id нет (ADR-0005). */
+    fun findById(id: UUID): MeetingType? =
+        jdbcClient
+            .sql("SELECT id, name, description, duration_minutes FROM meeting_type WHERE id = :id")
+            .param("id", id)
+            .query(::mapRow)
+            .optional()
+            .orElse(null)
+
     fun insert(meetingType: MeetingType): MeetingType {
         jdbcClient
             .sql(
