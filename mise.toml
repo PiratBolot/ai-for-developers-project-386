@@ -106,7 +106,7 @@ description = "GitHub Actions workflows"
 run = "pnpm workflows:lint"
 
 [tasks."docker:lint"]
-description = "Hadolint для backend/Dockerfile"
+description = "Hadolint для Dockerfile'ов (корневой и backend)"
 run = "pnpm docker:lint"
 
 [tasks."docs:typos"]
