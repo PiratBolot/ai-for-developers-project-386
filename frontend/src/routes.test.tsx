@@ -4,13 +4,6 @@ import { MemoryRouter } from "react-router";
 
 import { RootRoutes } from "./routes";
 
-const stubRoutes = [
-  { path: "/book", title: "Запись на встречу" },
-  { path: "/owner/meeting-types", title: "Типы встреч" },
-  { path: "/owner/availability", title: "Доступность" },
-  { path: "/owner/meetings", title: "Предстоящие встречи" },
-];
-
 const navLabels = ["Главная", "Записаться", "Типы встреч", "Доступность", "Предстоящие встречи"];
 
 function renderAt(path: string) {
@@ -24,19 +17,13 @@ function renderAt(path: string) {
 describe("RootRoutes", () => {
   afterEach(() => cleanup());
 
-  it.each(stubRoutes)("renders stub at $path", ({ path, title }) => {
-    renderAt(path);
-    expect(screen.getByRole("heading", { name: title })).toBeTruthy();
-    expect(screen.getByText(/раздел в разработке/i)).toBeTruthy();
-  });
-
   it("renders 404 page for unknown paths", () => {
     renderAt("/unknown-page");
     expect(screen.getByRole("heading", { name: /страница не найдена/i })).toBeTruthy();
   });
 
   it("renders site navigation on every page", () => {
-    renderAt("/book");
+    renderAt("/owner/meeting-types");
     const nav = screen.getByRole("navigation", { name: /основная навигация/i });
     for (const label of navLabels) {
       expect(within(nav).getByRole("link", { name: label })).toBeTruthy();
