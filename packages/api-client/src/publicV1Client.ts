@@ -10,6 +10,8 @@ import {
   CreateMeetingTypeOptions,
   getAvailability,
   GetAvailabilityOptions,
+  listMeetings,
+  ListMeetingsOptions,
   listMeetingTypes,
   ListMeetingTypesOptions,
   listSlots,
@@ -101,5 +103,15 @@ export class PublicV1Client {
     options?: CreateMeetingOptions,
   ) {
     return createMeeting(this.#context, body, options);
+  };
+  /**
+   * Предстоящие встречи (GLOSSARY): будущие Встречи всех Типов одним списком по
+   * времени старта (ADR-0005) — время «как записано», смена Пояса календаря
+   * существующие Встречи не пересчитывает (ADR-0007).
+   *
+   * @param {ListMeetingsOptions} [options]
+   */
+  async listMeetings(options?: ListMeetingsOptions) {
+    return listMeetings(this.#context, options);
   }
 }

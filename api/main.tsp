@@ -287,4 +287,11 @@ namespace PublicV1 {
         @statusCode statusCode: 409;
         ...ErrorResponse;
       };
+
+  /** Предстоящие встречи (GLOSSARY): будущие Встречи всех Типов одним списком
+   *  по времени старта (ADR-0005) — время «как записано», смена Пояса
+   *  календаря существующие Встречи не пересчитывает (ADR-0007). */
+  @get
+  @route("/meetings")
+  op listMeetings(): Meeting[];
 }

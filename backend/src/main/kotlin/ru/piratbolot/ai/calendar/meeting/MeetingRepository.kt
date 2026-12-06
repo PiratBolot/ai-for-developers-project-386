@@ -42,6 +42,48 @@ class MeetingRepository(
             }.list()
 
     /**
+     * Предстоящие встречи (GLOSSARY, ADR-0007): будущие Встречи всех Типов
+     * одним списком по времени старта. Будущая — «сейчас» не наступил её
+     * `starts_at`: сравнение мгновений с усечёнными до минуты часами — ровно
+     * та граница, на которой Слоты предлагаются (старт «ровно сейчас»,
+     * ADR-0004). Порядок — `starts_at` asc, ничья — по id; наивные значения
+     * уходят на провод «как записано», имя типа — живым джойном (типы
+     * неизменяемы, ADR-0007).
+     */
+    fun findUpcoming(nowMinute: Instant): List<Meeting> =
+        jdbcClient
+            .sql(
+                """
+                SELECT m.id, m.date, m.start_time, m.end_time,
+                       m.guest_name, m.guest_email, m.guest_comment,
+                       mt.id AS type_id, mt.name AS type_name
+                FROM meeting m
+                JOIN meeting_type mt ON mt.id = m.meeting_type_id
+                WHERE m.starts_at >= :now_minute
+                ORDER BY m.starts_at, m.id
+                """.trimIndent(),
+            ).param("now_minute", toOffsetDateTime(nowMinute))
+            .query { rs, _ ->
+                Meeting(
+                    id = rs.getObject("id", UUID::class.java),
+                    meetingType =
+                        MeetingTypeSummary(
+                            id = rs.getObject("type_id", UUID::class.java),
+                            name = rs.getString("type_name"),
+                        ),
+                    date = rs.getDate("date").toLocalDate().toString(),
+                    startTime = rs.getString("start_time"),
+                    endTime = rs.getString("end_time"),
+                    guest =
+                        Guest(
+                            name = rs.getString("guest_name"),
+                            email = rs.getString("guest_email"),
+                            comment = rs.getString("guest_comment"),
+                        ),
+                )
+            }.list()
+
+    /**
      * Вставка Встречи: мгновения вычисляются в момент записи через Пояс
      * календаря (ADR-0006). Нарушение exclusion-констрейнта — Конфликт
      * занятости 409: гонка двух одновременных POST даёт ровно один 201.

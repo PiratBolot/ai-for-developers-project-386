@@ -377,4 +377,32 @@ export function decodeBase64(value: string): Uint8Array | undefined {
     return {
     id: input_.id,name: input_.name
   }!;
+}export function jsonArrayMeetingToTransportTransform(
+  items_?: Array<Meeting> | null,
+): any {
+  if(!items_) {
+    return items_ as any;
+  }
+  const _transformedArray = [];
+
+  for (const item of items_ ?? []) {
+    const transformedItem = jsonMeetingToTransportTransform(item as any);
+    _transformedArray.push(transformedItem);
+  }
+
+  return _transformedArray as any;
+}export function jsonArrayMeetingToApplicationTransform(
+  items_?: any,
+): Array<Meeting> {
+  if(!items_) {
+    return items_ as any;
+  }
+  const _transformedArray = [];
+
+  for (const item of items_ ?? []) {
+    const transformedItem = jsonMeetingToApplicationTransform(item as any);
+    _transformedArray.push(transformedItem);
+  }
+
+  return _transformedArray as any;
 }

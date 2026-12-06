@@ -69,6 +69,13 @@ class MeetingService(
         )
     }
 
+    /**
+     * Предстоящие встречи (GLOSSARY, ADR-0005, ADR-0007): будущие Встречи
+     * всех Типов по времени старта; «сейчас» — серверные часы, усечённые
+     * до минуты (ADR-0004).
+     */
+    fun listUpcoming(): List<Meeting> = meetingRepository.findUpcoming(clock.instant().truncatedTo(ChronoUnit.MINUTES))
+
     /** «HH:MM» → минуты от полуночи; «24:00» → 1440. */
     private fun toMinute(hhmm: String): Int {
         if (hhmm == "24:00") {
