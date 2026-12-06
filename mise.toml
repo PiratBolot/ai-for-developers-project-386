@@ -45,9 +45,11 @@ depends = [
 ]
 
 [tasks.commitlint]
-description = "Conventional Commits (hk commit-msg передаёт путь к файлу в $1)"
-run = "pnpm exec commitlint --edit \"$1\""
-run_windows = "pnpm exec commitlint --edit %1"
+description = "Conventional Commits; hk вызывает: mise run commitlint -- <путь к msg-файлу>"
+run = '''
+#!/usr/bin/env bash
+pnpm exec commitlint --edit "$1"
+'''
 
 [tasks."api:lint"]
 description = "TypeSpec compile (контракт + SDK)"

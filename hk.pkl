@@ -12,7 +12,7 @@ hooks {
   ["commit-msg"] {
     steps {
       ["commitlint"] {
-        check = "mise run commitlint -- \"$@\""
+        check = "mise run commitlint -- {{commit_msg_file}}"
       }
     }
   }
