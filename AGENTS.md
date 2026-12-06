@@ -5,6 +5,7 @@
 - `api/main.tsp` — источник контракта. TypeSpec генерирует `api/generated/openapi.yaml` и `packages/api-client` (`@call-calendar/api-client`); сгенерированное коммитится и руками не правится.
 - `backend/` — Spring Boot 4.2, Kotlin, Java 25, Maven; Spring Data JDBC, Liquibase, Testcontainers.
 - `frontend/` — Vite + React + TypeScript (`@call-calendar/web`); dev-прокси `/api`.
+- Корневой `Dockerfile` + `deploy/` — образ всего приложения для деплоя на Render: nginx (статика + прокси `/api`), backend, встроенный PostgreSQL; порт — из `PORT`. `backend/Dockerfile` — backend отдельно для dev-стека.
 - pnpm workspace: `api`, `packages/*`, `frontend`; `backend/` в workspace не входит.
 - Релизы: release-please (`release-please-config.json` + `.release-please-manifest.json` + `.github/workflows/release-please.yml`); релизный PR мёржится вручную.
 - Схема БД: changeset в `backend/src/main/resources/db/changelog/changes/`, подключить в `db.changelog-master.yaml`.

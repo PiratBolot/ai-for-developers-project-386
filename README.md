@@ -46,7 +46,7 @@
 - **Контракт:** TypeSpec → OpenAPI → `@call-calendar/api-client`
 - **Backend:** Spring Boot 4.2, Kotlin, Maven, Spring Data JDBC, Liquibase, PostgreSQL
 - **Frontend:** Vite, React, TypeScript
-- **Инфра:** Docker Compose (PostgreSQL), GitHub Actions, [mise](https://mise.jdx.dev/)
+- **Инфра:** Docker (корневой `Dockerfile` — один контейнер с приложением; `docker compose` — локальный PostgreSQL), [Render](https://render.com/) (деплой), GitHub Actions, [mise](https://mise.jdx.dev/)
 
 ## Установка
 
@@ -76,6 +76,40 @@ hk install --global --mise
 
 Версии инструментов: `mise.toml`.
 
+## Деплой
+
+Демо для проверки: **https://ai-for-developers-project-386-odqd.onrender.com** (Render, free-план).
+
+Корневой [`Dockerfile`](./Dockerfile) собирает всё приложение в один контейнер без внешних зависимостей:
+
+- `nginx` — статика фронтенда и прокси `/api/` на backend; слушает порт из переменной окружения **`PORT`**;
+- backend (Spring Boot jar) — на внутреннем порту `18080`;
+- PostgreSQL — встроенная БД внутри контейнера, схему накатывает Liquibase при старте.
+
+Запуск образа локально:
+
+```bash
+docker build -t call-calendar .
+docker run --rm -e PORT=8080 -p 8080:8080 call-calendar
+node scripts/smoke.mjs http://localhost:8080   # сценарий гостя и владельца
+```
+
+**Данные при перезапуске.** Диск контейнера на free-плане эфемерный: данные переживают засыпание сервиса и обычный рестарт, но **теряются при новом деплое или пересоздании сервиса**. Постоянное хранилище для учебного проекта не подключалось. Free-инстанс засыпает после 15 минут без запросов — первый запрос после паузы отвечает дольше обычного.
+
+### MCP Render
+
+Деплой выполняется агентом через [Render MCP](https://render.com/docs/mcp-server) (`https://mcp.render.com/mcp`). Проектная конфигурация — [`opencode.json`](./opencode.json).
+
+Подключение без секретов в репозитории:
+
+1. Создайте [API-ключ](https://dashboard.render.com/u/settings?add-api-key) в Render.
+2. Положите его в переменную окружения (не в файл): `setx RENDER_API_KEY "rnd_..."` (PowerShell) и перезапустите агент, чтобы он унаследовал переменную.
+3. В `opencode.json` ключ подставляется из окружения: `"headers": { "Authorization": "Bearer {env:RENDER_API_KEY}" }`, `"oauth": false`.
+
+Почему ключ, а не OAuth: OAuth-сервер Render не поддерживает dynamic client registration / CIMD ([render-mcp-server#25](https://github.com/render-oss/render-mcp-server/issues/25)), поэтому вход возможен только с заранее выданным `client_id` (он есть у официальных плагинов Claude/Codex). API-ключ — [задокументированный Render](https://render.com/docs/mcp-server) вариант для остальных клиентов.
+
+Реальные ключи в Git не попадают: `.env` исключён `.gitignore` и `.dockerignore`, в коммитах только шаблон с `{env:RENDER_API_KEY}`.
+
 ## Релизы
 
 Версиями и нотсами управляет [release-please](https://github.com/googleapis/release-please): конфиг — `release-please-config.json`, актуальные версии — `.release-please-manifest.json`, workflow — `.github/workflows/release-please.yml`. Формат коммитов обеспечивает существующий commit-msg конвейер (Conventional Commits), дублирования проверок нет.
@@ -94,7 +128,7 @@ cd backend && ./mvnw spring-boot:run   # SPRING_PROFILES_ACTIVE=dev в .env
 pnpm --filter @call-calendar/web dev   # http://localhost:5173, proxy /api → backend
 ```
 
-Временный health: `GET /api/calendar/public/v1/system/health` · Actuator: `/api/calendar/actuator/health`
+Health: Actuator `GET /api/calendar/actuator/health`
 
 Подробнее для агентов: [AGENTS.md](./AGENTS.md).
 
