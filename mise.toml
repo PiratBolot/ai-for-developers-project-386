@@ -21,7 +21,7 @@ enter = "mise install"
 postinstall = "pnpm install"
 
 [tasks.check]
-description = "Полный прогон (как в CI)"
+description = "Полный прогон (как в CI; состав = .github/workflows/ci.yml)"
 depends = [
   "pre-commit",
   "workflows:lint",
@@ -65,6 +65,11 @@ run = "pnpm api:drift"
 description = "Перегенерация OpenAPI и @call-calendar/api-client"
 run = "pnpm api:generate"
 
+[tasks."api-client:build"]
+description = "tsc для @call-calendar/api-client (нужен frontend:typecheck)"
+depends = ["api:lint"]
+run = "pnpm --filter @call-calendar/api-client build"
+
 [tasks."syncpack:lint"]
 description = "Версии зависимостей в pnpm workspace"
 run = "pnpm syncpack:lint"
@@ -107,6 +112,7 @@ run = "pnpm frontend:format:check"
 
 [tasks."frontend:typecheck"]
 description = "TypeScript check для frontend"
+depends = ["api-client:build"]
 run = "pnpm frontend:typecheck"
 
 [tasks."frontend:test"]

@@ -8,14 +8,16 @@
 - pnpm workspace: `api`, `packages/*`, `frontend`; `backend/` в workspace не входит.
 - Схема БД: changeset в `backend/src/main/resources/db/changelog/changes/`, подключить в `db.changelog-master.yaml`.
 - URL: `/api/calendar/public/v1/...`.
+- Версии Java/Node/pnpm и линтеров CI — только `mise.toml` (в Actions то же через `mise-action`).
 
 ## Команды
 
-Установка (версии Java/Node/pnpm закреплены в `mise.toml`):
+Установка:
 
 ```bash
 mise install
 pnpm install
+cp .env.example .env
 docker compose up postgres -d
 ```
 
@@ -30,11 +32,18 @@ pnpm --filter @call-calendar/web dev      # терминал 2, http://localhost
 
 Проверки:
 
+| Цель | Команда |
+|------|---------|
+| Как CI на push | `mise run check` (нужен Docker для backend-тестов) |
+| Git pre-commit / быстро | `mise run pre-commit` |
+| Только backend | `mise run backend:verify` или `backend:ktlint` |
+| Только frontend | `pnpm frontend:check` или `mise run frontend:test` |
+
+`mise run pre-commit`: TypeSpec, сборка `api-client`, syncpack, ktlint, oxlint, oxfmt, `tsc`.
+
 ```bash
-mise run check              # полный CI-гейт (долго; нужен Docker)
-mise run pre-commit         # быстро, без backend-тестов
-mise run backend:verify     # ktlint + backend-тесты (Docker/Testcontainers)
-pnpm frontend:check         # build api-client → lint → format → typecheck → test
+mise run check
+mise run pre-commit
 pnpm api:generate           # после правок api/main.tsp
 pnpm api:drift              # regenerate + git diff: генерация должна быть закоммичена
 ```
@@ -48,7 +57,7 @@ pnpm --filter @call-calendar/web exec vitest run src/App.test.tsx
 
 ## Подводные камни
 
-- `frontend:typecheck` (`tsc`) резолвит SDK через `packages/api-client/dist`, а Vite/Vitest — через `src`. После `api:generate` собери SDK: `pnpm --filter @call-calendar/api-client build`. `pnpm frontend:check` делает это сам, `mise run frontend:typecheck` — нет.
+- `frontend:typecheck` (`tsc`) резолвит SDK через `packages/api-client/dist`, Vite/Vitest — через `src`. `mise run frontend:typecheck` сначала гоняет `api:lint` и `api-client:build`; сырой `pnpm frontend:typecheck` — без сборки SDK.
 - Сгенерированный `SystemClient` игнорирует первый аргумент конструктора как base URL; endpoint передаётся в options: `new SystemClient(base, { endpoint: base })` (см. `frontend/src/App.tsx`).
 - `pnpm api:lint` не только проверяет, а компилирует TypeSpec и перегенерирует файлы.
 - Backend-тесты поднимают PostgreSQL через Testcontainers; нужен запущенный Docker, `docker compose` для тестов не обязателен.
@@ -56,22 +65,12 @@ pnpm --filter @call-calendar/web exec vitest run src/App.test.tsx
 
 ## Конвенции
 
-- Conventional Commits; commit-msg проверяется через `hk` + commitlint (`hk.pkl`). Установка хуков один раз на машине: `hk install --global --mise` (Git 2.54+).
+- Conventional Commits (`commitlint.config.mjs` → `@commitlint/config-conventional`); commit-msg: `hk` + commitlint (`hk.pkl`). Один раз на машине (Git 2.54+): `hk install --global --mise`.
 - Версии вне Spring BOM задавай в `<properties>` `backend/pom.xml`, в зависимостях — `${...}`.
 - Не редактировать `.github/workflows/hexlet-check.yml` и не переименовывать репозиторий.
 
-Пользовательское описание — `README.md`; реальный CI — `.github/workflows/ci.yml`.
+Пользовательское описание — `README.md`; CI — `.github/workflows/ci.yml` (`mise run check`).
 
-## Agent skills
+## Скиллы
 
-### Issue tracker
-
-Issues live in GitHub Issues (`PiratBolot/ai-for-developers-project-386`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Defaults: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+Настройка под Matt Pocock skills: [docs/agents/](./docs/agents/) — трекер ([issue-tracker.md](./docs/agents/issue-tracker.md)), метки ([triage-labels.md](./docs/agents/triage-labels.md)), домен `GLOSSARY.md` + `docs/adr/` ([domain.md](./docs/agents/domain.md)). Перед реализацией по спеке: этот файл, issue со спецификацией и связанные тикеты.
