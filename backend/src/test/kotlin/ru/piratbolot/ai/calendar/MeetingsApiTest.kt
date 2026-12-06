@@ -161,6 +161,19 @@ class MeetingsApiTest {
     }
 
     @Test
+    fun `pipeline order is fixed - 400 before 404 before 422`() {
+        val unknownId = UUID.fromString("0198f6a1-7a2b-7000-8000-000000000fff")
+        // 400 раньше 404: кривые данные отвергаются до поиска типа (ADR-0006)
+        val dataError = postJson(validBody(meetingTypeId = unknownId.toString(), guest = guestBody(name = " ")))
+        assertEquals(400, dataError.status)
+        assertEquals("validation_failed", JsonPath.read(dataError.contentAsString, "$.code"))
+        // 404 раньше 422: неизвестный тип — до перевалидации времени
+        val notFound = postJson(validBody(meetingTypeId = unknownId.toString(), startTime = "13:00"))
+        assertEquals(404, notFound.status)
+        assertEquals("meeting_type_not_found", JsonPath.read(notFound.contentAsString, "$.code"))
+    }
+
+    @Test
     fun `POST returns 422 slot_in_past for a start already gone`() {
         // «Сейчас» — 13:30 Europe/Moscow: старт 13:00 уже прошёл (ADR-0004)
         val response = postJson(validBody(startTime = "13:00"))
