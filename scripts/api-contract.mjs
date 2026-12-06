@@ -3,7 +3,8 @@
 // (api/generated/openapi.yaml — зеркало TypeSpec, за дрейфом следит api:drift),
 // погасить стек — в том числе при сбое и Ctrl+C.
 //
-// Что проверяет schemathesis (см. research-заметку docs/research/schemathesis-capabilities.md):
+// Что проверяет schemathesis (спека #23, ADR-0008; выжимка возможностей —
+// в research-ветке research/schemathesis-capabilities, тикет #13, в main не входит):
 // негативные входы отклоняются 4xx, коды/Content-Type/схемы тел как заявлено в TypeSpec,
 // отсутствие 5xx, stateful-цепочки «создал → прочитал» (связи между операциями —
 // см. prepareSchema: TypeSpec пока не декларирует OpenAPI links).
@@ -25,7 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
-/** Синхронно с pin в research-заметке (docs/research/schemathesis-capabilities.md). */
+/** Синхронно с pin из research-ветки research/schemathesis-capabilities (тикет #13). */
 const SCHEMATHESIS_VERSION = '4.35.0';
 /** Синхронно с образом postgres в docker-compose.yml. */
 const POSTGRES_IMAGE = 'postgres:16-alpine';
