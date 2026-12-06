@@ -33,3 +33,7 @@ backend/target/
 # Test / coverage
 coverage/
 .nyc_output/
+
+# Schemathesis (api:contract): кэш примеров и crash-файлы
+.schemathesis/
+.hypothesis/

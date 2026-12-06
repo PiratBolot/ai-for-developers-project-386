@@ -22,6 +22,11 @@ import ru.piratbolot.ai.calendar.support.UuidV7
 class MeetingTypeController(
     private val repository: MeetingTypeRepository,
 ) {
+    /** Postgres хранит text без нулевых символов — U+0000 ошибка данных, а не 500. */
+    private companion object {
+        const val NUL = '\u0000'
+    }
+
     @GetMapping
     fun list(): List<MeetingType> = repository.findAllOrderedByName()
 
@@ -44,10 +49,14 @@ class MeetingTypeController(
             buildList {
                 when {
                     name.isEmpty() -> add(ApiFieldError("name", "empty", "Введите название"))
+                    name.contains(NUL) -> add(ApiFieldError("name", "nul_character", "Название содержит нулевой символ"))
                     name.length > 100 -> add(ApiFieldError("name", "too_long", "Название — максимум 100 символов"))
                 }
                 when {
                     description.isEmpty() -> add(ApiFieldError("description", "empty", "Введите описание"))
+                    description.contains(NUL) -> {
+                        add(ApiFieldError("description", "nul_character", "Описание содержит нулевой символ"))
+                    }
                     description.length > 500 -> {
                         add(ApiFieldError("description", "too_long", "Описание — максимум 500 символов"))
                     }

@@ -3,7 +3,8 @@
   "devDependencies": {
     "@commitlint/cli": "^19.8.1",
     "@commitlint/config-conventional": "^19.8.1",
-    "syncpack": "^13.0.4"
+    "syncpack": "^13.0.4",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": ">=26"

@@ -1,0 +1,28 @@
+#:schema https://raw.githubusercontent.com/schemathesis/schemathesis/master/src/schemathesis/config/schema.json
+
+# Конфиг конформанс-прогона (задача api:contract, спека #23).
+# Файл подхватывается автоматически: schemathesis ищет schemathesis.toml от cwd.
+
+# Спека #23: «инварианты занятости и правила времени schemathesis не принадлежат».
+# Валидность данных у операций шире JSON-схемы: название непустое ПОСЛЕ TRIM
+# (строка из пробелов проходит minLength: 1), Пояс календаря — известная
+# IANA-строка, интервалы одного дня не пересекаются (ADR-0002, ADR-0003),
+# дата Слотов — существующий календарный день (ADR-0004). Словарь OpenAPI
+# (minLength/pattern/maxLength) эти правила не выражает: точные наборы
+# пробельных символов и подсчёт длины расходятся между регэксп-движками ECMA
+# и Java. Проверка семантики — дело интеграционных тестов (Testcontainers),
+# поэтому schema-валидное тело, отклонённое заявленным в контракте 400, —
+# ожидаемое поведение этих операций, а не провал конформанса. Остальные
+# проверки работают в полном объёме: типово-невалидные входы обязаны получать
+# 4xx, коды/Content-Type/схемы — как заявлено, 5xx — запрещены.
+[[operations]]
+include-name = "PUT /public/v1/availability"
+checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", 400, 401, 403, 404, 409, 429, "5xx"]
+
+[[operations]]
+include-name = "POST /public/v1/meeting-types"
+checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", 400, 401, 403, 404, 409, 429, "5xx"]
+
+[[operations]]
+include-path = "/public/v1/meeting-types/{typeId}/slots"
+checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", 400, 401, 403, 404, 409, 429, "5xx"]
