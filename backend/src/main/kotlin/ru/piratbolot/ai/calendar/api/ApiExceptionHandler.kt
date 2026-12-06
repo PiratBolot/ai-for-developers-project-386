@@ -8,9 +8,11 @@ import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
+import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.multipart.MultipartException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
 import org.springframework.web.servlet.resource.NoResourceFoundException
@@ -23,6 +25,10 @@ import org.springframework.web.servlet.resource.NoResourceFoundException
  * стандартные коды (405 — не тот метод, 406 — неподдающийся Accept, 415 — не тот
  * Content-Type, 404 — нет ресурса), но телом вместо пустоты или ProblemDetail
  * становится конверт. Слепой catch-all на всё превращал бы эти ситуации в 5xx.
+ * Исключения, которые родитель уже обрабатывает сам (не читаемое тело, кривой
+ * или отсутствующий параметр), не дублируются @ExceptionHandler'ом — их конверты
+ * собираются в handleExceptionInternal, иначе контекст не поднимается из-за
+ * дублирования маппинга.
  */
 @RestControllerAdvice
 class ApiExceptionHandler : ResponseEntityExceptionHandler() {
@@ -38,11 +44,12 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
                 ),
             )
 
-    @ExceptionHandler(Exception::class)
-    fun handleUnexpected(): ResponseEntity<ApiErrorResponse> =
+    /** Ресурс не найден — 404 по конверту (ADR-0005): неизвестный Тип встречи. */
+    @ExceptionHandler(NotFoundException::class)
+    fun handleNotFound(exception: NotFoundException): ResponseEntity<ApiErrorResponse> =
         ResponseEntity
-            .internalServerError()
-            .body(ApiErrorResponse("internal_error", "Внутренняя ошибка сервиса"))
+            .status(HttpStatus.NOT_FOUND)
+            .body(ApiErrorResponse(exception.code, exception.message ?: ""))
 
     /** multipart без boundary и прочий нечитаемый multipart — тот же 415, что у иного чужого Content-Type. */
     @ExceptionHandler(MultipartException::class)
@@ -51,6 +58,12 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
             .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
             .body(ApiErrorResponse("unsupported_media_type", "Content-Type запроса не поддерживается"))
 
+    @ExceptionHandler(Exception::class)
+    fun handleUnexpected(): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity
+            .internalServerError()
+            .body(ApiErrorResponse("internal_error", "Внутренняя ошибка сервиса"))
+
     override fun handleExceptionInternal(
         exception: Exception,
         body: Any?,
@@ -58,7 +71,30 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         statusCode: HttpStatusCode,
         request: WebRequest,
     ): ResponseEntity<Any> {
-        val error: ApiErrorResponse = ApiErrorResponse(code(exception), message(exception))
+        val error: ApiErrorResponse =
+            when (exception) {
+                // Кривое значение параметра пути или запроса — ошибка данных 400 (ADR-0005).
+                is MethodArgumentTypeMismatchException ->
+                    ApiErrorResponse(
+                        "validation_failed",
+                        "Параметр «${exception.name}» указан неверно",
+                        listOf(
+                            ApiFieldError(
+                                exception.name,
+                                "invalid",
+                                "Значение параметра не соответствует формату",
+                            ),
+                        ),
+                    )
+                // Отсутствующий обязательный параметр запроса — ошибка данных 400 (ADR-0005).
+                is MissingServletRequestParameterException ->
+                    ApiErrorResponse(
+                        "validation_failed",
+                        "Параметр «${exception.parameterName}» обязателен",
+                        listOf(ApiFieldError(exception.parameterName, "missing", "Параметр обязателен")),
+                    )
+                else -> ApiErrorResponse(code(exception), message(exception))
+            }
         return ResponseEntity.status(statusCode).headers(headers).body(error)
     }
 
