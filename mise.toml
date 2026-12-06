@@ -33,6 +33,7 @@ depends = [
   "api:contract",
   "backend:verify",
   "frontend:test",
+  "e2e",
 ]
 
 [tasks.pre-commit]
@@ -44,6 +45,7 @@ depends = [
   "frontend:lint",
   "frontend:format:check",
   "frontend:typecheck",
+  "e2e:typecheck",
 ]
 
 [tasks.commitlint]
@@ -71,6 +73,20 @@ description = "Конформанс контракта: schemathesis проти�
 # а два Maven не должны делить ~/.m2 — ставим его после backend:verify.
 depends = ["backend:verify"]
 run = "node scripts/api-contract.mjs"
+
+[tasks.e2e]
+description = "Браузерный E2E: Playwright против реального стека (нужен Docker)"
+# Скрипт сам собирает фронт (vite build → vite preview) и поднимает стек:
+# Postgres + backend + preview → готовность → прогон → teardown. Прогон
+# поднимает ещё один Maven (spring-boot:run) — два Maven не должны делить
+# ~/.m2, поэтому e2e строго после api:contract (как у него — после
+# backend:verify); типы фронта к этому моменту проверит frontend:check.
+depends = ["api:contract", "frontend:check"]
+run = "node scripts/e2e.mjs"
+
+[tasks."e2e:typecheck"]
+description = "TypeScript check для E2E (Playwright)"
+run = "pnpm --filter @call-calendar/e2e typecheck"
 
 [tasks."api:generate"]
 description = "Перегенерация OpenAPI и @call-calendar/api-client"

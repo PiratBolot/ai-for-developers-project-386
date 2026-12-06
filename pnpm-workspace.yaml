@@ -2,3 +2,4 @@ packages:
   - "api"
   - "packages/*"
   - "frontend"
+  - "e2e"

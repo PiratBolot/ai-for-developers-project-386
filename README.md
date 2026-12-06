@@ -63,6 +63,7 @@ cp .env.example .env   # при необходимости
 ```bash
 mise run check        # то же, что CI на push (см. .github/workflows/ci.yml)
 mise run pre-commit   # pre-commit hook: TypeSpec, api-client build, syncpack, ktlint, oxlint, oxfmt, tsc
+mise run e2e          # браузерный E2E: Playwright против реального стека (нужен Docker)
 ```
 
 **Git hooks (обязательно для проверки сообщений коммита):** один раз на машине (Git 2.54+):
