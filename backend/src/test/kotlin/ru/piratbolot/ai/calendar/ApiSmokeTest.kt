@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 
+/** Актuator — единственное здоровье сервиса; временный health API удалён (ADR-0005). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
@@ -20,16 +21,6 @@ class ApiSmokeTest {
     fun `actuator health is up`() {
         mockMvc
             .get("/actuator/health")
-            .andExpect {
-                status { isOk() }
-                jsonPath("$.status") { value(`is`("UP")) }
-            }
-    }
-
-    @Test
-    fun `temporary public health matches contract`() {
-        mockMvc
-            .get("/public/v1/system/health")
             .andExpect {
                 status { isOk() }
                 jsonPath("$.status") { value(`is`("UP")) }

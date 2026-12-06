@@ -2,20 +2,96 @@ import "@typespec/http";
 
 using Http;
 
-/** Временный health; удалить после появления продуктовых операций. */
+/** Календарь звонков — операции `/public/v1` (ADR-0005). */
 @service(#{ title: "Calendar service" })
 @server("https://localhost/api/calendar", "Same-origin (dev proxy → backend)")
 @server("http://localhost:8080/api/calendar", "Backend direct")
 namespace Calendar;
 
-model HealthResponse {
-  /** Статус сервиса, например UP */
-  status: string;
+/** Идентификатор — UUID (`format: uuid` на проводе, ADR-0005). */
+@format("uuid")
+scalar Uuid extends string;
+
+/** Тип встречи — то, на что Гость записывается (GLOSSARY). */
+model MeetingType {
+  /** Идентификатор; генерирует сервер — UUIDv7 */
+  id: Uuid;
+
+  /** Название; непустое после trim, максимум 100 символов */
+  @minLength(1)
+  @maxLength(100)
+  name: string;
+
+  /** Описание; непустое после trim, максимум 500 символов */
+  @minLength(1)
+  @maxLength(500)
+  description: string;
+
+  /** Длительность в минутах, от 5 до 1440; задаёт Шаг стартов Слотов */
+  @minValue(5)
+  @maxValue(1440)
+  durationMinutes: int32;
 }
 
-@route("/public/v1/system")
-namespace System {
+/** Запрос создания Типа встречи; id генерирует сервер (ADR-0005). */
+model CreateMeetingTypeRequest {
+  /** Название; непустое после trim, максимум 100 символов */
+  @minLength(1)
+  @maxLength(100)
+  name: string;
+
+  /** Описание; непустое после trim, максимум 500 символов */
+  @minLength(1)
+  @maxLength(500)
+  description: string;
+
+  /** Длительность в минутах, целое от 5 до 1440 */
+  @minValue(5)
+  @maxValue(1440)
+  durationMinutes: int32;
+}
+
+/** Ошибка одного поля в конверте ошибок (ADR-0005). */
+model FieldError {
+  /** Имя поля запроса, например "name" */
+  field: string;
+
+  /** Машинный код ошибки поля, например "empty" */
+  code: string;
+
+  /** Человекочитаемое сообщение */
+  message: string;
+}
+
+/** Единый конверт ошибок (ADR-0005). */
+model ErrorResponse {
+  /** Машинный код ошибки, например "validation_failed" */
+  code: string;
+
+  /** Человекочитаемое сообщение */
+  message: string;
+
+  /** Детали по полям — для ошибок данных */
+  errors?: FieldError[];
+}
+
+@route("/public/v1")
+namespace PublicV1 {
+  /** Список Типов встреч, по названию asc; пустой список валиден (ADR-0005). */
   @get
-  @route("/health")
-  op health(): HealthResponse;
+  @route("/meeting-types")
+  op listMeetingTypes(): MeetingType[];
+
+  /** Создание Типа встречи; id — серверный UUIDv7 (ADR-0005). */
+  @post
+  @route("/meeting-types")
+  op createMeetingType(@body body: CreateMeetingTypeRequest):
+    | {
+        @statusCode statusCode: 201;
+        ...MeetingType;
+      }
+    | {
+        @statusCode statusCode: 400;
+        ...ErrorResponse;
+      };
 }
