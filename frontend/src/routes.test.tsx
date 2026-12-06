@@ -5,7 +5,6 @@ import { MemoryRouter } from "react-router";
 import { RootRoutes } from "./routes";
 
 const stubRoutes = [
-  { path: "/book", title: "Запись на встречу" },
   { path: "/owner/meeting-types", title: "Типы встреч" },
   { path: "/owner/availability", title: "Доступность" },
   { path: "/owner/meetings", title: "Предстоящие встречи" },
