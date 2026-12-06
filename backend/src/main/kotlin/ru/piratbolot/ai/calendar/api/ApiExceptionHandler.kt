@@ -1,5 +1,6 @@
 package ru.piratbolot.ai.calendar.api
 
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -15,6 +16,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException
  */
 @RestControllerAdvice
 class ApiExceptionHandler {
+    private val logger = LoggerFactory.getLogger(ApiExceptionHandler::class.java)
+
     @ExceptionHandler(InvalidRequestException::class)
     fun handleInvalidRequest(exception: InvalidRequestException): ResponseEntity<ApiErrorResponse> =
         ResponseEntity
@@ -93,8 +96,10 @@ class ApiExceptionHandler {
             .body(ApiErrorResponse("not_found", "Ресурс не найден"))
 
     @ExceptionHandler(Exception::class)
-    fun handleUnexpected(): ResponseEntity<ApiErrorResponse> =
-        ResponseEntity
+    fun handleUnexpected(exception: Exception): ResponseEntity<ApiErrorResponse> {
+        logger.error("Неожиданная ошибка сервиса", exception)
+        return ResponseEntity
             .internalServerError()
             .body(ApiErrorResponse("internal_error", "Внутренняя ошибка сервиса"))
+    }
 }

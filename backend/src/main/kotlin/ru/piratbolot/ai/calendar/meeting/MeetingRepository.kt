@@ -1,6 +1,6 @@
 package ru.piratbolot.ai.calendar.meeting
 
-import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import ru.piratbolot.ai.calendar.api.SlotConflictException
@@ -12,8 +12,11 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** SQLState нарушения exclusion-констрейнта Postgres. */
-private const val EXCLUSION_VIOLATION_SQLSTATE = "23P01"
+/** Нарушение exclusion-констрейнта: пересечение диапазонов (Postgres). */
+private const val EXCLUSION_SQLSTATE = "23P01"
+
+/** Проигравший взаимное ожидание двух вставок — прерван детектором дедлоков. */
+private const val DEADLOCK_SQLSTATE = "40P01"
 
 /**
  * Хранилище Встреч (GLOSSARY, ADR-0006): наивные date/start_time/end_time —
@@ -74,19 +77,24 @@ class MeetingRepository(
                 .param("guest_email", guest.email)
                 .param("guest_comment", guest.comment)
                 .update()
-        } catch (exception: DataIntegrityViolationException) {
-            if (isExclusionViolation(exception)) {
+        } catch (exception: DataAccessException) {
+            if (isInsertRaceLoss(exception)) {
                 throw SlotConflictException()
             }
             throw exception
         }
     }
 
-    /** Нарушение exclusion-констрейнта (SQLState 23P01) среди причин исключения. */
-    private fun isExclusionViolation(exception: DataIntegrityViolationException): Boolean {
+    /**
+     * Проигравший гонку вставок (ADR-0006): либо его диапазон уже занят
+     * зафиксированной Встречей (нарушение exclusion-констрейнта, 23P01), либо
+     * обе вставки пересекаются и взаимно ждали — Postgres прерывает одну из них
+     * как дедлок (40P01), Встреча-победительница уже заняла Слот.
+     */
+    private fun isInsertRaceLoss(exception: DataAccessException): Boolean {
         var cause: Throwable? = exception
         while (cause != null) {
-            if (cause is SQLException && EXCLUSION_VIOLATION_SQLSTATE == cause.sqlState) {
+            if (cause is SQLException && cause.sqlState in setOf(EXCLUSION_SQLSTATE, DEADLOCK_SQLSTATE)) {
                 return true
             }
             cause = cause.cause
