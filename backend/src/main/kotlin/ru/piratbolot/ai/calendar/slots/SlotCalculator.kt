@@ -2,6 +2,7 @@ package ru.piratbolot.ai.calendar.slots
 
 import ru.piratbolot.ai.calendar.availability.AvailabilityInterval
 import ru.piratbolot.ai.calendar.meeting.BusyInterval
+import ru.piratbolot.ai.calendar.support.Hhmm
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -49,7 +50,7 @@ object SlotCalculator {
                     !instant.isBefore(nowMinute) &&
                     isFree(start, durationMinutes, busy)
                 ) {
-                    starts.add(toHhmm(start))
+                    starts.add(Hhmm.ofMinutes(start))
                 }
                 start += durationMinutes
             }
@@ -74,7 +75,7 @@ object SlotCalculator {
             var start = window.first
             while (start + durationMinutes <= window.second) {
                 if (startInstant(date, start, zone) != null) {
-                    starts.add(toHhmm(start))
+                    starts.add(Hhmm.ofMinutes(start))
                 }
                 start += durationMinutes
             }
@@ -110,9 +111,9 @@ object SlotCalculator {
     /** Интервалы дня как непрерывные окна: примыкающие интервалы слиты (ADR-0002). */
     private fun windowsOf(intervals: List<AvailabilityInterval>): List<Pair<Int, Int>> {
         val windows = mutableListOf<Pair<Int, Int>>()
-        for (interval in intervals.sortedBy { toMinute(it.start) }) {
-            val from = toMinute(interval.start)
-            val to = toMinute(interval.end)
+        for (interval in intervals.sortedBy { Hhmm.toMinutes(it.start) }) {
+            val from = Hhmm.toMinutes(interval.start)
+            val to = Hhmm.toMinutes(interval.end)
             val last = windows.lastOrNull()
             if (last != null && from <= last.second) {
                 windows[windows.size - 1] = last.first to maxOf(last.second, to)
@@ -122,14 +123,4 @@ object SlotCalculator {
         }
         return windows
     }
-
-    /** «HH:MM» → минуты от полуночи; «24:00» → 1440. */
-    private fun toMinute(hhmm: String): Int {
-        if (hhmm == "24:00") {
-            return 24 * 60
-        }
-        return hhmm.substring(0, 2).toInt() * 60 + hhmm.substring(3, 5).toInt()
-    }
-
-    private fun toHhmm(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
 }

@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component
 import ru.piratbolot.ai.calendar.api.NotFoundException
 import ru.piratbolot.ai.calendar.availability.AvailabilityRepository
 import ru.piratbolot.ai.calendar.meetingtype.MeetingTypeRepository
+import ru.piratbolot.ai.calendar.support.Hhmm
 import ru.piratbolot.ai.calendar.support.UuidV7
 import java.time.Clock
 import java.time.LocalDate
@@ -47,8 +48,8 @@ class MeetingService(
 
         // 409 — Конфликт занятости: exclusion-констрейнт БД на вставке (ADR-0006)
         val id = UuidV7.generate()
-        val endMinute = toMinute(slot.startTime) + meetingType.durationMinutes
-        val endTime = toHhmm(endMinute)
+        val endMinute = Hhmm.toMinutes(slot.startTime) + meetingType.durationMinutes
+        val endTime = Hhmm.ofMinutes(endMinute)
         meetingRepository.insert(
             id = id,
             meetingTypeId = meetingType.id,
@@ -75,14 +76,4 @@ class MeetingService(
      * до минуты (ADR-0004).
      */
     fun listUpcoming(): List<Meeting> = meetingRepository.findUpcoming(clock.instant().truncatedTo(ChronoUnit.MINUTES))
-
-    /** «HH:MM» → минуты от полуночи; «24:00» → 1440. */
-    private fun toMinute(hhmm: String): Int {
-        if (hhmm == "24:00") {
-            return 24 * 60
-        }
-        return hhmm.substring(0, 2).toInt() * 60 + hhmm.substring(3, 5).toInt()
-    }
-
-    private fun toHhmm(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
 }

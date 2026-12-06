@@ -4,6 +4,7 @@ import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import ru.piratbolot.ai.calendar.api.SlotConflictException
+import ru.piratbolot.ai.calendar.support.Hhmm
 import java.sql.SQLException
 import java.time.Instant
 import java.time.LocalDate
@@ -36,8 +37,8 @@ class MeetingRepository(
             .param("date", date)
             .query { rs, _ ->
                 BusyInterval(
-                    startMinute = toMinute(rs.getString("start_time")),
-                    endMinute = toMinute(rs.getString("end_time")),
+                    startMinute = Hhmm.toMinutes(rs.getString("start_time")),
+                    endMinute = Hhmm.toMinutes(rs.getString("end_time")),
                 )
             }.list()
 
@@ -113,8 +114,8 @@ class MeetingRepository(
                 .param("date", date)
                 .param("start_time", startTime)
                 .param("end_time", endTime)
-                .param("starts_at", toOffsetDateTime(instantOf(date, toMinute(startTime), zone)))
-                .param("ends_at", toOffsetDateTime(instantOf(date, toMinute(endTime), zone)))
+                .param("starts_at", toOffsetDateTime(instantOf(date, Hhmm.toMinutes(startTime), zone)))
+                .param("ends_at", toOffsetDateTime(instantOf(date, Hhmm.toMinutes(endTime), zone)))
                 .param("guest_name", guest.name)
                 .param("guest_email", guest.email)
                 .param("guest_comment", guest.comment)
@@ -162,12 +163,4 @@ class MeetingRepository(
 
     /** timestamptz уходит в Postgres как OffsetDateTime. */
     private fun toOffsetDateTime(instant: Instant): OffsetDateTime = OffsetDateTime.ofInstant(instant, ZoneOffset.UTC)
-
-    /** «HH:MM» → минуты от полуночи; «24:00» → 1440. */
-    private fun toMinute(hhmm: String): Int {
-        if (hhmm == "24:00") {
-            return 24 * 60
-        }
-        return hhmm.substring(0, 2).toInt() * 60 + hhmm.substring(3, 5).toInt()
-    }
 }

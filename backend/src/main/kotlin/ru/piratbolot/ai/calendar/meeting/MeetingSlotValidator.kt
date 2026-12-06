@@ -3,6 +3,7 @@ package ru.piratbolot.ai.calendar.meeting
 import ru.piratbolot.ai.calendar.api.SlotRevalidationException
 import ru.piratbolot.ai.calendar.availability.AvailabilityInterval
 import ru.piratbolot.ai.calendar.slots.SlotCalculator
+import ru.piratbolot.ai.calendar.support.Hhmm
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,7 +35,7 @@ object MeetingSlotValidator {
         nowMinute: Instant,
         today: LocalDate,
     ) {
-        val startMinute = toMinute(startTime)
+        val startMinute = Hhmm.toMinutes(startTime)
         val instant = SlotCalculator.startInstant(date, startMinute, zone)
         if (instant != null && instant.isBefore(nowMinute)) {
             throw SlotRevalidationException("slot_in_past", "Выбранное время уже прошло")
@@ -45,13 +46,5 @@ object MeetingSlotValidator {
         if (startTime !in SlotCalculator.gridStarts(date, intervals, durationMinutes, zone)) {
             throw SlotRevalidationException("slot_off_grid", "Время не на сетке Доступности")
         }
-    }
-
-    /** «HH:MM» → минуты от полуночи; «24:00» → 1440. */
-    private fun toMinute(hhmm: String): Int {
-        if (hhmm == "24:00") {
-            return 24 * 60
-        }
-        return hhmm.substring(0, 2).toInt() * 60 + hhmm.substring(3, 5).toInt()
     }
 }

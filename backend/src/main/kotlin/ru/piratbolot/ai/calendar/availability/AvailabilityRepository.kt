@@ -3,6 +3,7 @@ package ru.piratbolot.ai.calendar.availability
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import ru.piratbolot.ai.calendar.support.Hhmm
 import java.sql.ResultSet
 
 /** Строка интервала из БД: день 1–7 (ISO, понедельник — 1) и границы минутами от полуночи. */
@@ -39,7 +40,7 @@ class AvailabilityRepository(
                 .list()
         val byDay =
             intervals.groupBy({ it.dayOfWeek }) {
-                AvailabilityInterval(start = toHhmm(it.startMinute), end = toHhmm(it.endMinute))
+                AvailabilityInterval(start = Hhmm.ofMinutes(it.startMinute), end = Hhmm.ofMinutes(it.endMinute))
             }
         return Availability(
             timezone = timezone,
@@ -76,8 +77,8 @@ class AvailabilityRepository(
                             VALUES (:day_of_week, :start_minute, :end_minute)
                             """.trimIndent(),
                         ).param("day_of_week", dayIndex + 1)
-                        .param("start_minute", toMinute(interval.start))
-                        .param("end_minute", toMinute(interval.end))
+                        .param("start_minute", Hhmm.toMinutes(interval.start))
+                        .param("end_minute", Hhmm.toMinutes(interval.end))
                         .update()
                 }
             }
@@ -92,14 +93,4 @@ class AvailabilityRepository(
             startMinute = rs.getInt("start_minute"),
             endMinute = rs.getInt("end_minute"),
         )
-
-    private fun toHhmm(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
-
-    /** «HH:MM» → минуты от полуночи; «24:00» → 1440. */
-    private fun toMinute(hhmm: String): Int {
-        if (hhmm == "24:00") {
-            return 24 * 60
-        }
-        return hhmm.substring(0, 2).toInt() * 60 + hhmm.substring(3, 5).toInt()
-    }
 }
