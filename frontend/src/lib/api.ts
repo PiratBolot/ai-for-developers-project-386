@@ -43,8 +43,17 @@ export class ApiError extends Error {
   }
 }
 
-// Dev — vite-прокси `/api`; в деплое фронт и API на одном домене.
-const client = new PublicV1Client("/api/calendar", { endpoint: "/api/calendar" });
+// Dev — vite-прокси `/api`; в деплое фронт и API на одном домене. SDK собирает
+// URL через new URL() — endpoint обязан быть абсолютным (относительный падает
+// с «Invalid URL» до сети), и в браузере отклоняет http без явного разрешения:
+// локальный прогон и E2E живут на http (dev-прокси, vite preview), в деплое
+// https — флаг там ни на что не влияет. Тот же origin, что у страницы: запросы
+// идут через прокси dev-сервера и `vite preview` (E2E), как и раньше.
+const endpoint = `${window.location.origin}/api/calendar`;
+const client = new PublicV1Client(endpoint, {
+  endpoint,
+  allowInsecureConnection: true,
+});
 
 /** 422 — перевалидация времени на POST (ADR-0004, ADR-0006). */
 const REVALIDATION_CODES = new Set(["slot_in_past", "slot_outside_window", "slot_off_grid"]);
