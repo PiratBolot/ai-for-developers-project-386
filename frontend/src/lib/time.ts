@@ -47,3 +47,14 @@ export function dayChipParts(date: string): { weekday: string; day: string; mont
     month: new Intl.DateTimeFormat("ru-RU", { month: "short", timeZone: "UTC" }).format(utc),
   };
 }
+
+/** Дата для человека: «понедельник, 7 декабря» — подтверждение Записи. */
+export function formatDateLong(date: string): string {
+  const utc = new Date(`${date}T00:00:00Z`);
+  return new Intl.DateTimeFormat("ru-RU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(utc);
+}

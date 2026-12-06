@@ -1,18 +1,44 @@
 // Экран записи гостя по прототипу #21: список Типов встреч → после выбора
 // карточка типа слева, справа лента из 14 дней Окна записи (ADR-0004) →
-// Слоты выбранного дня. Форма Данных гостя и подтверждение Записи — тикет #28.
-// Время показано только в Поясе календаря; пояс браузера не используется.
+// Слоты → форма Данных гостя → результат. Время показано только в Поясе
+// календаря; пояс браузера не используется.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { getAvailability, listMeetingTypes, listSlots, type MeetingTypeDto } from "@/lib/api";
+import {
+  ApiError,
+  createMeeting,
+  getAvailability,
+  listMeetingTypes,
+  listSlots,
+  type MeetingDto,
+  type MeetingTypeDto,
+} from "@/lib/api";
 import { bookingWindow, timeZoneLabel } from "@/lib/time";
+import { validateGuestInput, type FieldError } from "@/lib/validation";
 import { DayStrip, type DayStripDay } from "@/components/book/DayStrip";
+import {
+  GuestForm,
+  type GuestFieldErrors,
+  type GuestFormValues,
+} from "@/components/book/GuestForm";
 import { MeetingTypeList } from "@/components/book/MeetingTypeList";
-import { SlotPicker } from "@/components/book/SlotPicker";
+import { ResultPanel } from "@/components/book/ResultPanel";
+import { SlotPicker, type SlotAlertKind } from "@/components/book/SlotPicker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 type TypesState = { status: "loading" } | { status: "ready"; types: MeetingTypeDto[] };
+
+/** Ошибки полей из конверта 400 → инлайн у полей формы. */
+function errorsFromApi(errors: FieldError[]): GuestFieldErrors {
+  const mapped: GuestFieldErrors = {};
+  for (const error of errors) {
+    if (error.field.startsWith("guest.")) {
+      mapped[error.field.slice("guest.".length) as keyof GuestFieldErrors] = error.message;
+    }
+  }
+  return mapped;
+}
 
 export function BookPage() {
   const [typesState, setTypesState] = useState<TypesState>({ status: "loading" });
@@ -23,7 +49,17 @@ export function BookPage() {
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [slotsByDate, setSlotsByDate] = useState<Record<string, string[]>>({});
   const [daysLoading, setDaysLoading] = useState(false);
+  const [guestValues, setGuestValues] = useState<GuestFormValues>({
+    name: "",
+    email: "",
+    comment: "",
+  });
+  const [fieldErrors, setFieldErrors] = useState<GuestFieldErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<MeetingDto | null>(null);
+  const [alert, setAlert] = useState<SlotAlertKind | null>(null);
   const refreshSeq = useRef(0);
+  const slotZoneRef = useRef<HTMLDivElement>(null);
 
   // Шаг 1 — Типы встреч (ADR-0005: сортирует сервер) и Пояс календаря из
   // Доступности (ADR-0004): по нему строится Окно записи и метки времени.
@@ -79,6 +115,8 @@ export function BookPage() {
     setSelectedType(type);
     setSelectedDate(null);
     setSelectedSlot(null);
+    setResult(null);
+    setAlert(null);
     setSlotsByDate({});
     setDaysLoading(true);
   };
@@ -87,12 +125,15 @@ export function BookPage() {
     setSelectedType(null);
     setSelectedDate(null);
     setSelectedSlot(null);
+    setResult(null);
+    setAlert(null);
     setSlotsByDate({});
   };
 
   const handleSelectDate = (date: string): void => {
     setSelectedDate(date);
     setSelectedSlot(null);
+    setAlert(null);
     // Немое обновление снапшота Слотов дня (advisory-превью, ADR-0006)
     if (selectedType !== null) {
       listSlots(selectedType.id, date)
@@ -107,6 +148,65 @@ export function BookPage() {
 
   const handleSelectSlot = (start: string): void => {
     setSelectedSlot(start);
+    setAlert(null);
+    setFieldErrors({});
+  };
+
+  const handleSubmit = async (): Promise<void> => {
+    if (selectedType === null || selectedDate === null || selectedSlot === null || submitting) {
+      return;
+    }
+    // Зеркало правил ADR-0003 — об ошибке сообщаем до полёта запроса
+    const errors = validateGuestInput(guestValues);
+    if (errors.length > 0) {
+      setFieldErrors(errorsFromApi(errors));
+      return;
+    }
+    const comment = guestValues.comment.trim();
+    setSubmitting(true);
+    try {
+      const meeting = await createMeeting({
+        meetingTypeId: selectedType.id,
+        date: selectedDate,
+        startTime: selectedSlot,
+        // Пустой после trim Комментарий не отправляется вовсе (ADR-0003)
+        guest:
+          comment.length > 0
+            ? { name: guestValues.name, email: guestValues.email, comment }
+            : { name: guestValues.name, email: guestValues.email },
+      });
+      setResult(meeting);
+      setAlert(null);
+      setFieldErrors({});
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
+        return;
+      }
+      if (error.status === 409 || error.status === 422) {
+        // ADR-0006: инлайн-сообщение у зоны выбора, введённые Данные гостя
+        // сохраняются, список Слотов дня обновляется, фокус — к выбору Слота.
+        setAlert(error.status === 409 ? "conflict" : "past");
+        setSelectedSlot(null);
+        const response = await listSlots(selectedType.id, selectedDate);
+        setSlotsByDate((prev) => ({ ...prev, [response.date]: response.starts }));
+        slotZoneRef.current?.focus();
+      } else if (error.status === 400 && error.errors !== undefined) {
+        setFieldErrors(errorsFromApi(error.errors));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRestart = (): void => {
+    setResult(null);
+    setSelectedSlot(null);
+    setAlert(null);
+    if (selectedType !== null && calendarZone !== null) {
+      // Новая Встреча уже заняла Слот — занятость дней изменилась
+      setDaysLoading(true);
+      void refreshDays(selectedType, calendarZone);
+    }
   };
 
   const tzLabel = calendarZone === null ? null : timeZoneLabel(calendarZone);
@@ -134,6 +234,8 @@ export function BookPage() {
         <p role="alert" className="max-w-2xl rounded-xl border border-dashed p-6 text-center">
           Не удалось загрузить календарь — обновите страницу.
         </p>
+      ) : result !== null && calendarZone !== null ? (
+        <ResultPanel meeting={result} timeZone={calendarZone} onRestart={handleRestart} />
       ) : selectedType === null ? (
         <div className="flex max-w-2xl flex-col gap-3">
           <h2 className="font-heading text-lg font-medium">Выберите Тип встречи</h2>
@@ -177,7 +279,11 @@ export function BookPage() {
               />
             </div>
             {selectedDate !== null && (
-              <div className="flex flex-col gap-2">
+              <div
+                ref={slotZoneRef}
+                tabIndex={-1}
+                className="flex flex-col gap-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
                 <h2 className="font-heading text-lg font-medium">Выберите время</h2>
                 {tzLabel !== null && (
                   <p className="text-sm text-muted-foreground">
@@ -187,7 +293,30 @@ export function BookPage() {
                 <SlotPicker
                   starts={slotsByDate[selectedDate] ?? []}
                   selected={selectedSlot}
+                  alert={alert}
                   onSelect={handleSelectSlot}
+                />
+              </div>
+            )}
+            {selectedSlot !== null && (
+              <div className="flex flex-col gap-2">
+                <h2 className="font-heading text-lg font-medium">Подтвердите Запись</h2>
+                <GuestForm
+                  values={guestValues}
+                  errors={fieldErrors}
+                  submitting={submitting}
+                  onChange={(patch) => {
+                    setGuestValues((prev) => ({ ...prev, ...patch }));
+                    // Правка поля снимает его ошибку — ошибка живёт до нового ввода
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      for (const key of Object.keys(patch) as Array<keyof GuestFormValues>) {
+                        delete next[key];
+                      }
+                      return next;
+                    });
+                  }}
+                  onSubmit={() => void handleSubmit()}
                 />
               </div>
             )}
