@@ -340,7 +340,17 @@ export function BookPage() {
                   values={guestValues}
                   errors={fieldErrors}
                   submitting={submitting}
-                  onChange={(patch) => setGuestValues((prev) => ({ ...prev, ...patch }))}
+                  onChange={(patch) => {
+                    setGuestValues((prev) => ({ ...prev, ...patch }));
+                    // Правка поля снимает его ошибку — ошибка живёт до нового ввода
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      for (const key of Object.keys(patch) as Array<keyof GuestFormValues>) {
+                        delete next[key];
+                      }
+                      return next;
+                    });
+                  }}
                   onSubmit={() => void handleSubmit()}
                 />
               </div>
