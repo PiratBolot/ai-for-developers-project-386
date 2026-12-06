@@ -49,3 +49,102 @@ export function fieldErrorsToRecord<K extends string>(
   }
   return record;
 }
+
+/** Порядок дней недели на проводе: понедельник — первый (ADR-0002). */
+export type WeekdayKey =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
+export const WEEKDAY_KEYS: WeekdayKey[] = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+];
+
+/** Интервал доступности — «HH:MM»; «24:00» допустим только как конец (ADR-0002). */
+export type IntervalInput = { start: string; end: string };
+
+/** Доступность — интервалы семи дней в Поясе календаря (ADR-0002). */
+export type AvailabilityInput = { timezone: string } & Record<WeekdayKey, IntervalInput[]>;
+
+const START_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const END_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
+
+function hhmmToMinutes(value: string): number {
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+function isValidTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Правила Доступности (ADR-0002, ADR-0005): границы «HH:MM» с «24:00» только
+ * как конец, конец позже начала, пересечение интервалов дня — ошибка
+ * (примыкание допустимо), Пояс календаря — известная IANA-строка. Зеркало
+ * серверных правил: экран сообщает об ошибке до полёта запроса.
+ */
+export function validateAvailability(input: AvailabilityInput): FieldError[] {
+  const errors: FieldError[] = [];
+  if (!isValidTimeZone(input.timezone)) {
+    errors.push({ field: "timezone", code: "invalid", message: "Неизвестный часовой пояс" });
+  }
+  WEEKDAY_KEYS.forEach((key) => {
+    const intervals: IntervalInput[] = input[key];
+    intervals.forEach((interval, intervalIndex) => {
+      const field = `${key}[${intervalIndex}]`;
+      const startValid = START_PATTERN.test(interval.start);
+      const endValid = END_PATTERN.test(interval.end);
+      if (!startValid) {
+        errors.push({
+          field: `${field}.start`,
+          code: "invalid",
+          message: "Начало — время «HH:MM»; «24:00» началом быть не может",
+        });
+      }
+      if (!endValid) {
+        errors.push({
+          field: `${field}.end`,
+          code: "invalid",
+          message: "Конец — время «HH:MM»; «24:00» допустима только как конец",
+        });
+      }
+      if (!startValid || !endValid) {
+        return;
+      }
+      if (hhmmToMinutes(interval.start) >= hhmmToMinutes(interval.end)) {
+        errors.push({ field, code: "order", message: "Конец должен быть позже начала" });
+      }
+    });
+    // Пересечение — ошибка валидации; примыкание допустимо (ADR-0002).
+    // Порядок в черновике произвольный — сверяем после сортировки.
+    const ordered = [...intervals].sort((a, b) => hhmmToMinutes(a.start) - hhmmToMinutes(b.start));
+    for (let index = 1; index < ordered.length; index += 1) {
+      if (hhmmToMinutes(ordered[index].start) < hhmmToMinutes(ordered[index - 1].end)) {
+        // Указываем на исходный индекс интервала в черновике владельца
+        errors.push({
+          field: `${key}[${intervals.indexOf(ordered[index])}]`,
+          code: "overlap",
+          message: "Интервал пересекается с другим",
+        });
+        break;
+      }
+    }
+  });
+  return errors;
+}

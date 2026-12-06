@@ -3,11 +3,15 @@ import { PublicV1ClientContext } from "./publicV1ClientContext.js";
 import { createRestError } from "../helpers/error.js";
 import type { OperationOptions } from "../helpers/interfaces.js";
 import {
+  jsonArrayAvailabilityIntervalToApplicationTransform,
   jsonArrayFieldErrorToApplicationTransform,
   jsonArrayMeetingTypeToApplicationTransform,
+  jsonAvailabilityToApplicationTransform,
+  jsonAvailabilityToTransportTransform,
   jsonCreateMeetingTypeRequestToTransportTransform,
 } from "../models/internal/serializers.js";
 import {
+  Availability,
   CreateMeetingTypeRequest,
   type ErrorResponse,
   type MeetingType,
@@ -66,6 +70,71 @@ export async function createMeetingType(
   if (+response.status === 201 && response.headers["content-type"]?.includes("application/json")) {
     return {
       id: response.body.id,name: response.body.name,description: response.body.description,durationMinutes: response.body.durationMinutes
+    }!;
+  }
+  if (+response.status === 400 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
+    }!;
+  }
+  throw createRestError(response);
+}
+;
+export interface GetAvailabilityOptions extends OperationOptions {}
+/**
+ * Чтение Доступности: все семь дней обязательны, интервалы по возрастанию
+ * начала (ADR-0002).
+ *
+ * @param {PublicV1ClientContext} client
+ * @param {GetAvailabilityOptions} [options]
+ */
+export async function getAvailability(
+  client: PublicV1ClientContext,
+  options?: GetAvailabilityOptions,
+): Promise<Availability> {
+  const path = parse("/public/v1/availability").expand({});
+  const httpRequestOptions = {
+    headers: {},
+  };
+  const response = await client.pathUnchecked(path).get(httpRequestOptions);
+
+
+  if (typeof options?.operationOptions?.onResponse === "function") {
+    options?.operationOptions?.onResponse(response);
+  }
+  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+    return jsonAvailabilityToApplicationTransform(response.body)!;
+  }
+  throw createRestError(response);
+}
+;
+export interface ReplaceAvailabilityOptions extends OperationOptions {}
+/**
+ * Атомарная полная замена Доступности; 200 — каноническое сохранённое тело
+ * (ADR-0002).
+ *
+ * @param {PublicV1ClientContext} client
+ * @param {Availability} body
+ * @param {ReplaceAvailabilityOptions} [options]
+ */
+export async function replaceAvailability(
+  client: PublicV1ClientContext,
+  body: Availability,
+  options?: ReplaceAvailabilityOptions,
+): Promise<Availability | ErrorResponse> {
+  const path = parse("/public/v1/availability").expand({});
+  const httpRequestOptions = {
+    headers: {},body: jsonAvailabilityToTransportTransform(body),
+  };
+  const response = await client.pathUnchecked(path).put(httpRequestOptions);
+
+
+  if (typeof options?.operationOptions?.onResponse === "function") {
+    options?.operationOptions?.onResponse(response);
+  }
+  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+    return {
+      timezone: response.body.timezone,monday: jsonArrayAvailabilityIntervalToApplicationTransform(response.body.monday),tuesday: jsonArrayAvailabilityIntervalToApplicationTransform(response.body.tuesday),wednesday: jsonArrayAvailabilityIntervalToApplicationTransform(response.body.wednesday),thursday: jsonArrayAvailabilityIntervalToApplicationTransform(response.body.thursday),friday: jsonArrayAvailabilityIntervalToApplicationTransform(response.body.friday),saturday: jsonArrayAvailabilityIntervalToApplicationTransform(response.body.saturday),sunday: jsonArrayAvailabilityIntervalToApplicationTransform(response.body.sunday)
     }!;
   }
   if (+response.status === 400 && response.headers["content-type"]?.includes("application/json")) {

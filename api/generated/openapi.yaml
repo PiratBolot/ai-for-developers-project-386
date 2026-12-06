@@ -5,6 +5,41 @@ info:
   version: 0.0.0
 tags: []
 paths:
+  /public/v1/availability:
+    get:
+      operationId: PublicV1_getAvailability
+      description: 'Чтение Доступности: все семь дней обязательны, интервалы по возрастанию начала (ADR-0002).'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+    put:
+      operationId: PublicV1_replaceAvailability
+      description: Атомарная полная замена Доступности; 200 — каноническое сохранённое тело (ADR-0002).
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Availability'
   /public/v1/meeting-types:
     get:
       operationId: PublicV1_listMeetingTypes
@@ -44,6 +79,72 @@ paths:
               $ref: '#/components/schemas/CreateMeetingTypeRequest'
 components:
   schemas:
+    Availability:
+      type: object
+      required:
+        - timezone
+        - monday
+        - tuesday
+        - wednesday
+        - thursday
+        - friday
+        - saturday
+        - sunday
+      properties:
+        timezone:
+          type: string
+          description: Пояс календаря — IANA-строка, например "Europe/Moscow"
+        monday:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityInterval'
+          description: Понедельник; пустой список — день недоступен
+        tuesday:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityInterval'
+          description: Вторник; пустой список — день недоступен
+        wednesday:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityInterval'
+          description: Среда; пустой список — день недоступен
+        thursday:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityInterval'
+          description: Четверг; пустой список — день недоступен
+        friday:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityInterval'
+          description: Пятница; пустой список — день недоступен
+        saturday:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityInterval'
+          description: Суббота; пустой список — день недоступен
+        sunday:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityInterval'
+          description: Воскресенье; пустой список — день недоступен
+      description: Доступность — интервалы семи дней недели в Поясе календаря (ADR-0002).
+    AvailabilityInterval:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          description: Начало «HH:MM»; «24:00» началом не бывает
+        end:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$
+          description: Конец «HH:MM»; полночь записывается как «24:00» — только здесь
+      description: Интервал доступности — «HH:MM» минутной гранулярности (ADR-0002).
     CreateMeetingTypeRequest:
       type: object
       required:
