@@ -1,12 +1,15 @@
 // Редактор Доступности по прототипу #22: семь дней недели с интервалами
 // «HH:MM», Пояс календарь, одно атомарное сохранение недели кнопкой
 // «Сохранить Доступность» (ADR-0002). Пересечения и недопустимые границы —
-// инлайн-ошибки. Живое предупреждение о накрытых Встречах здесь намеренно
-// отсутствует — Встреч ещё не существует (появится с Предстоящими встречами).
+// инлайн-ошибки. Со списком Встреч (#29) — живые неблокирующие предупреждения
+// (ADR-0007): число Встреч, остающихся вне новой недели (пересчитывается на
+// каждую правку), и последствия смены Пояса календаря. PUT Встречи за окном
+// не отклоняет — Встреча свершившийся факт.
 
 import { useState } from "react";
 
-import { ApiError, putAvailability, type AvailabilityDto } from "@/lib/api";
+import { ApiError, putAvailability, type AvailabilityDto, type MeetingDto } from "@/lib/api";
+import { isContained, weekdayIndex } from "@/lib/time";
 import {
   fieldErrorsToRecord,
   validateAvailability,
@@ -50,15 +53,44 @@ function draftToInput(draft: Draft): AvailabilityInput {
   };
 }
 
+/** Русское склонение для счётчика: 1 Встреча, 2 Встречи, 5 Встреч. */
+function pluralMeetings(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) {
+    return "Встреча";
+  }
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return "Встречи";
+  }
+  return "Встреч";
+}
+
 type WeekEditorProps = {
   initial: AvailabilityDto;
+  /** Существующие Встречи (только будущие) — источник живых предупреждений
+   *  о судьбе Встреч при изменении настроек (ADR-0007). */
+  meetings: MeetingDto[];
 };
 
-export function WeekEditor({ initial }: WeekEditorProps) {
+export function WeekEditor({ initial, meetings }: WeekEditorProps) {
   const [draft, setDraft] = useState<Draft>(() => dtoToDraft(initial));
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Пояс последнего сохранения: предупреждение о смене Пояса живёт, пока
+  // изменение черновика не сохранено
+  const [savedZone, setSavedZone] = useState(initial.timezone);
+
+  // ADR-0007: существующие Встречи не пересчитываются — только живое
+  // неблокирующее предупреждение; пересчёт на каждую правку черновика.
+  // Семантика окон — та же, что при вычислении Слотов: интервалы дня слиты,
+  // Встреча «вне новой недели», если её время целиком не помещается в окна.
+  const uncovered = meetings.filter(
+    (meeting) =>
+      !isContained(meeting.startTime, meeting.endTime, draft.days[weekdayIndex(meeting.date)]),
+  );
+  const zoneChanged = draft.timezone !== savedZone;
 
   const setIntervalField = (
     dayIndex: number,
@@ -121,6 +153,8 @@ export function WeekEditor({ initial }: WeekEditorProps) {
       await putAvailability(input);
       setErrors({});
       setSaved(true);
+      // Изменение Пояса сохранено — предупреждение о смене снимается
+      setSavedZone(input.timezone);
     } catch (error) {
       // Подстраховка: серверные ошибки полей — инлайн
       if (error instanceof ApiError && error.status === 400 && error.errors !== undefined) {
@@ -231,6 +265,28 @@ export function WeekEditor({ initial }: WeekEditorProps) {
           );
         })}
       </div>
+
+      {zoneChanged && (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+        >
+          Пояс календаря меняется: существующие Встречи не пересчитываются и останутся в Предстоящих
+          в записанном времени — изменится только метка пояса. Новые Слоты будут считаться в новом
+          поясе.
+        </p>
+      )}
+
+      {uncovered.length > 0 && (
+        <p
+          role="status"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          Вне новой Доступности останется {uncovered.length} {pluralMeetings(uncovered.length)} —
+          Встреча свершившийся факт: она не отменяется и не пересчитывается, а останется в
+          Предстоящих.
+        </p>
+      )}
 
       <div className="flex items-center gap-3">
         <Button type="button" disabled={saving} onClick={() => void handleSave()}>

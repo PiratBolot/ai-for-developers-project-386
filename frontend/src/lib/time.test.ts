@@ -5,8 +5,13 @@ import {
   bookingWindow,
   dayChipParts,
   formatDateLong,
+  hhmmToMinutes,
+  isContained,
+  mergeAdjacent,
+  minutesToHhmm,
   todayInZone,
   timeZoneLabel,
+  weekdayIndex,
 } from "./time";
 
 // 2026-12-07T10:00Z — понедельник, 13:00 по Europe/Moscow
@@ -57,5 +62,60 @@ describe("formatDateLong", () => {
   it("formats a date as a long weekday-day-month label", () => {
     expect(formatDateLong("2026-12-07")).toBe("понедельник, 7 декабря");
     expect(formatDateLong("2026-12-13")).toBe("воскресенье, 13 декабря");
+  });
+});
+
+describe("weekdayIndex", () => {
+  it("maps the ISO week with Monday at 0", () => {
+    expect(weekdayIndex("2026-12-07")).toBe(0);
+    expect(weekdayIndex("2026-12-13")).toBe(6);
+  });
+});
+
+describe("hhmmToMinutes / minutesToHhmm", () => {
+  it("round-trips minute-of-day values including midnight as an end", () => {
+    expect(hhmmToMinutes("09:30")).toBe(570);
+    expect(hhmmToMinutes("24:00")).toBe(1440);
+    expect(minutesToHhmm(570)).toBe("09:30");
+    expect(minutesToHhmm(1440)).toBe("24:00");
+  });
+});
+
+describe("mergeAdjacent", () => {
+  it("merges adjacent and overlapping intervals, keeps disjoint ones", () => {
+    expect(
+      mergeAdjacent([
+        { start: "10:00", end: "12:00" },
+        { start: "09:00", end: "10:00" },
+        { start: "13:00", end: "14:00" },
+      ]),
+    ).toEqual([
+      { start: "09:00", end: "12:00" },
+      { start: "13:00", end: "14:00" },
+    ]);
+  });
+
+  it("keeps a 24:00 end as the day boundary", () => {
+    expect(mergeAdjacent([{ start: "23:00", end: "24:00" }])).toEqual([
+      { start: "23:00", end: "24:00" },
+    ]);
+  });
+});
+
+describe("isContained", () => {
+  it("accepts a meeting covered by one window or by merged adjacent windows", () => {
+    expect(isContained("10:00", "11:00", [{ start: "09:00", end: "17:00" }])).toBe(true);
+    expect(
+      isContained("10:00", "11:00", [
+        { start: "09:00", end: "10:00" },
+        { start: "10:00", end: "17:00" },
+      ]),
+    ).toBe(true);
+  });
+
+  it("rejects a meeting partially or fully outside the windows", () => {
+    expect(isContained("10:00", "11:00", [{ start: "12:00", end: "17:00" }])).toBe(false);
+    expect(isContained("09:00", "11:00", [{ start: "10:00", end: "17:00" }])).toBe(false);
+    expect(isContained("10:00", "11:00", [])).toBe(false);
   });
 });

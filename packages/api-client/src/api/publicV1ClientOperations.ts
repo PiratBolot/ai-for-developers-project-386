@@ -5,6 +5,7 @@ import type { OperationOptions } from "../helpers/interfaces.js";
 import {
   jsonArrayAvailabilityIntervalToApplicationTransform,
   jsonArrayFieldErrorToApplicationTransform,
+  jsonArrayMeetingToApplicationTransform,
   jsonArrayMeetingTypeToApplicationTransform,
   jsonArrayStringToApplicationTransform,
   jsonAvailabilityToApplicationTransform,
@@ -251,6 +252,35 @@ export async function createMeeting(
     return {
       code: response.body.code,message: response.body.message,errors: jsonArrayFieldErrorToApplicationTransform(response.body.errors)
     }!;
+  }
+  throw createRestError(response);
+}
+;
+export interface ListMeetingsOptions extends OperationOptions {}
+/**
+ * Предстоящие встречи (GLOSSARY): будущие Встречи всех Типов одним списком по
+ * времени старта (ADR-0005) — время «как записано», смена Пояса календаря
+ * существующие Встречи не пересчитывает (ADR-0007).
+ *
+ * @param {PublicV1ClientContext} client
+ * @param {ListMeetingsOptions} [options]
+ */
+export async function listMeetings(
+  client: PublicV1ClientContext,
+  options?: ListMeetingsOptions,
+): Promise<Array<Meeting>> {
+  const path = parse("/public/v1/meetings").expand({});
+  const httpRequestOptions = {
+    headers: {},
+  };
+  const response = await client.pathUnchecked(path).get(httpRequestOptions);
+
+
+  if (typeof options?.operationOptions?.onResponse === "function") {
+    options?.operationOptions?.onResponse(response);
+  }
+  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+    return jsonArrayMeetingToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }

@@ -164,6 +164,22 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMeetingRequest'
+    get:
+      operationId: PublicV1_listMeetings
+      description: |-
+        Предстоящие встречи (GLOSSARY): будущие Встречи всех Типов одним списком
+        по времени старта (ADR-0005) — время «как записано», смена Пояса
+        календаря существующие Встречи не пересчитывает (ADR-0007).
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Meeting'
 components:
   schemas:
     Availability:

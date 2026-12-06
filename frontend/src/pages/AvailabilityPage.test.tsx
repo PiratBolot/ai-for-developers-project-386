@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AvailabilityPage } from "./AvailabilityPage";
-import type { AvailabilityDto } from "@/lib/api";
+import type { AvailabilityDto, MeetingDto } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({
   ApiError: class MockApiError extends Error {
@@ -23,13 +23,15 @@ vi.mock("@/lib/api", () => ({
     }
   },
   getAvailability: vi.fn(),
+  listMeetings: vi.fn(),
   putAvailability: vi.fn(),
 }));
 
-import { ApiError, getAvailability, putAvailability } from "@/lib/api";
+import { ApiError, getAvailability, listMeetings, putAvailability } from "@/lib/api";
 
 const mockedGet = vi.mocked(getAvailability);
 const mockedPut = vi.mocked(putAvailability);
+const mockedMeetings = vi.mocked(listMeetings);
 
 // Seed контракта: Пн–Пт 09:00–17:00, сб и вс пустые, Europe/Moscow (ADR-0002)
 const seeded: AvailabilityDto = {
@@ -44,6 +46,12 @@ const seeded: AvailabilityDto = {
 };
 
 describe("AvailabilityPage", () => {
+  beforeEach(() => {
+    // Предупреждениям нужен источник данных — список Встреч (появился в #29);
+    // по умолчанию Встреч нет, тесты предупреждений переопределяют.
+    mockedMeetings.mockResolvedValue([]);
+  });
+
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -182,5 +190,75 @@ describe("AvailabilityPage", () => {
 
     expect(screen.getAllByText("День недоступен для записи.").length).toBe(3);
     expect(screen.queryByLabelText("Пн, интервал 1, начало")).toBeNull();
+  });
+
+  /** Встреча фикстуры: 2026-12-07 — понедельник, 2026-12-13 — воскресенье. */
+  const meetingOn = (date: string, start: string, end: string, typeName: string): MeetingDto => ({
+    id: `0198f6a1-7a2b-7000-8000-${date}-${start}`,
+    meetingType: { id: `0198f6a1-7a2b-7000-8000-type-${typeName}`, name: typeName },
+    date,
+    startTime: start,
+    endTime: end,
+    guest: { name: "Аня", email: "anya@example.com" },
+  });
+
+  it("counts the meetings left outside the edited week, recomputed on every edit", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    mockedMeetings.mockResolvedValue([
+      // Понедельничная Встреча накрыта seed'ом 09:00–17:00, воскресная — нет
+      meetingOn("2026-12-07", "10:00", "11:00", "Разбор кода"),
+      meetingOn("2026-12-13", "11:00", "12:00", "Вводный звонок"),
+    ]);
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+
+    // Воскресная Встреча вне новой недели сразу — предупреждение живое
+    expect(await screen.findByText(/останется 1 Встреча/)).toBeTruthy();
+
+    // Сократили понедельник — выпала и понедельничная Встреча
+    fireEvent.change(screen.getByLabelText("Пн, интервал 1, начало"), {
+      target: { value: "12:00" },
+    });
+    expect(screen.getByText(/останется 2 Встречи/)).toBeTruthy();
+
+    // Вернули накрытие — счётчик снова 1
+    fireEvent.change(screen.getByLabelText("Пн, интервал 1, начало"), {
+      target: { value: "09:00" },
+    });
+    expect(screen.getByText(/останется 1 Встреча/)).toBeTruthy();
+  });
+
+  it("saves the week despite meetings outside it — PUT is not rejected", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    mockedPut.mockResolvedValue(seeded);
+    mockedMeetings.mockResolvedValue([meetingOn("2026-12-13", "11:00", "12:00", "Вводный звонок")]);
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+    expect(await screen.findByText(/останется 1 Встреча/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /сохранить доступность/i }));
+
+    await screen.findByText(/доступность сохранена/i);
+    expect(mockedPut).toHaveBeenCalledTimes(1);
+    // Предупреждение живёт: черновик по-прежнему не накрывает Встречу (ADR-0007)
+    expect(screen.getByText(/останется 1 Встреча/)).toBeTruthy();
+  });
+
+  it("warns about the timezone change consequences until the change is saved", async () => {
+    mockedGet.mockResolvedValue(seeded);
+    mockedPut.mockResolvedValue(seeded);
+    render(<AvailabilityPage />);
+    await screen.findAllByDisplayValue("09:00");
+    expect(screen.queryByText(/существующие Встречи не пересчитываются/i)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/пояс календаря/i), {
+      target: { value: "Europe/London" },
+    });
+    expect(await screen.findByText(/существующие Встречи не пересчитываются/i)).toBeTruthy();
+
+    // Сохранили — изменение больше не «на весу», предупреждение снялось
+    fireEvent.click(screen.getByRole("button", { name: /сохранить доступность/i }));
+    await screen.findByText(/доступность сохранена/i);
+    expect(screen.queryByText(/существующие Встречи не пересчитываются/i)).toBeNull();
   });
 });
